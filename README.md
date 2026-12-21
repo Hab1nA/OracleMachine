@@ -1,10 +1,111 @@
-# socsim（社会沙盘）
+# OracleMachine · socsim（社会沙盘）
 
-个人思想实验用社会模拟器：YAML 场景卡 + 中国粗颗粒参数包 → 基准 vs 反事实 → 离线 HTML 报告。
+个人思想实验用的社会模拟器：输入 YAML **场景卡**（技术卡 / 政策卡）+ 参数包，输出「基准 vs 反事实」的确定性推演与一份离线自包含 HTML 报告。
 
-- 设计文档：`docs/superpowers/specs/2026-12-21-social-simulator-design.md`（v0.4.2）
-- 当前状态：M0 脚手架 + M1 垂直切片（3 行业 × 6 职业组，固定价格/工资）
-- 安装：`uv venv && uv pip install -e ".[dev]"`
-- 校验场景：`uv run socsim validate scenarios/examples/01_slice_gov_spending.yaml`
-- 运行切片：`uv run socsim run scenarios/examples/01_slice_gov_spending.yaml -o runs/slice_demo`
-- 测试：`uv run pytest -q`
+> **定位**：`socsim` 是**条件情景算术**，不是预测机器，也不输出“发现”式结论。它只回答：“**在显式假设 A 下**，政策/技术 P 的条件推演长什么样、对哪些假设敏感、哪些机制在起作用。” 账平 ≠ 模型正确；未做外部验证；不可外推。
+
+## 当前状态：M0 + M1 已完成
+
+| 里程碑 | 内容 | 状态 |
+|---|---|---|
+| **M0** 脚手架 + 数据可行性 | 项目骨架 / CLI 骨架；参数 schema（四类 registry、`free` 恰好 19 个、15 类卡片模型）；场景校验（错误一次列全、退出码 2）；mini_slice 参数包 + 3 个示例场景；数据可行性工具（IPF 合成、五等分→十等分参数化拟合、暴露度覆盖率、验收阈值）；数据清单模板 | ✅ |
+| **M1** 垂直切片（3 行业 × 6 职业组） | 归一化嵌套 CES 生产函数（σ_L / ρ / σ / κ）、`ad`（AI 要素份额，E 束成本份额）、滞后 `ad` 的 TFP 互补项；**基期闭式校准**（权重 = 基期成本份额）+ 基期 KKT 校验（<1e-5）；切片配给与规则 R（无投资）；切片需求（`C` 残差导出、`NX`/`G` 份额、`policy.gov_spending` 卡）；会计恒等式 **I3 / I4 / I10 / I12** 每季断言（相对残差 <1e-8，超限即抛 `InvariantViolation`）；切片 runner（确定性、`config_hash` 覆盖完整 pack+scenario）；`socsim run` 产出 parquet / `resolved_config.json` / `report.html`；消融钩子——通道 1「替代」（`ω→0` + 冻结 TFP 互补项），`T / A_k / I = T − A_k`；最小自包含 HTML 报告（内嵌 JSON、数据绑定、离线、转义防注入）；60 季性能实测约 11 ms；M1 门禁记录见 [`docs/m1_gate.md`](docs/m1_gate.md) | ✅ |
+
+**测试**：`uv run pytest -q` → **90 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；切片数值为示意（非官方）。
+
+## 快速开始
+
+```bash
+# 环境（Python ≥3.11；uv 管理）
+uv venv
+uv pip install -e ".[dev]"
+
+# 校验场景卡（合规 → OK；不合规 → 逐条 ERROR + 退出码 2）
+uv run socsim validate scenarios/examples/01_slice_gov_spending.yaml
+
+# 运行切片并生成报告
+uv run socsim run scenarios/examples/01_slice_gov_spending.yaml -o runs/slice_demo
+#   → runs/slice_demo/{resolved_config.json, results_meso.parquet, report.html}
+
+# 测试（-s 可看到 [perf] 行）
+uv run pytest -v -s
+```
+
+示例场景：`scenarios/examples/00_slice_baseline.yaml`、`01_slice_gov_spending.yaml`（+5pp 政府购买）、`02_slice_gov_spending_negative.yaml`（-5pp）。
+
+## 场景卡（M1 支持范围）
+
+```yaml
+name: "slice: +5pp gov spending"
+pack: mini_slice
+seed: 42
+horizon: { start_year: 2025, years: 2 }     # 1–50 年；>20 年告警
+cards:
+  - type: policy.gov_spending
+    delta_gdp_share: 0.05                   # [-0.1, 0.1]，占潜在产出
+    start_year: 2025                         # 半开区间 [start, start+years)
+```
+
+- 同字段多卡：按出现顺序**后者覆盖前者**（last-wins），并在覆盖日志中记录。
+- CLI 退出码：`0` 成功；`2` 校验失败（坏 YAML / schema / 未知参数 / 未实现卡片 / 越界等，一次列全）；`3` 运行期不变式失败（`InvariantViolation`）；`4` 内部错误。
+- **M1 仅实现 `policy.gov_spending` 的行为**；其余 14 类卡片已建 schema，`validate` 会报“M6 前未实现”；`counterfactuals` 同样报未实现；`pack: china_coarse` 参数包待 M4（目前仅有 fixtures 与 `packs/mini_slice/`）。
+
+## 目录结构
+
+```
+packs/
+  mini_slice/pack.yaml              # M1 切片参数包（3 行业 × 6 职业组，示意数值）
+  china_coarse/fixtures/*.yaml      # M0 数据可行性工具 fixtures（示意数据，非官方）
+scenarios/examples/*.yaml           # M1 示例场景
+src/socsim/
+  schema.py                         # 四类参数 registry / 15 类卡片 / Scenario / Horizon
+  pack.py                           # 加载 / 校验 / 频率换算 / 覆盖规则
+  cells.py                          # Grid / CalibratedBase / 基期闭式校准
+  mechanisms/production.py          # 归一化 CES / ad / TFP / Y^act / 切片配给(规则 R)
+  mechanisms/demand.py              # 切片需求（C 残差 / NX / G / gov_spending 卡）
+  accounting.py                     # I3 / I4 / I10 / I12 断言（相对残差 1e-8）
+  runner.py                         # 切片 runner（确定性 / config_hash / 序列记录）
+  ablation.py                       # 消融钩子（通道 1：替代）
+  datafeas.py                       # IPF / 十等分拟合 / 暴露度覆盖率 / 验收阈值
+  report/                           # build.py + template.html.j2（自包含离线 HTML）
+  cli.py                            # socsim validate / run
+tests/                              # 90 个测试（pytest）
+docs/
+  superpowers/specs/2026-12-21-social-simulator-design.md   # 设计文档 v0.4.2
+  superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md   # M0+M1 实施计划（14 任务）
+  data_inventory.md                 # M0 数据清单（来源 / 年份 / 状态 / 等级）
+  m1_gate.md                        # M1 门禁记录与性能实测
+```
+
+## 文档
+
+- **设计文档 v0.4.2**（经 5 轮 12 份独立审查修订）：[`docs/superpowers/specs/2026-12-21-social-simulator-design.md`](docs/superpowers/specs/2026-12-21-social-simulator-design.md)
+  - 核心约定：全实际量模型（无名义量/货币/通胀）；恒等式相对残差 <1e-8；独立消融反事实 + 显式交互项；校准 = 闭式基期成本份额；参数四类 registry；先验带与“先验内稳定性”而非点预测。
+- **M0+M1 实施计划**：[`docs/superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md`](docs/superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md)
+- **M1 门禁记录**：[`docs/m1_gate.md`](docs/m1_gate.md)
+
+## 已知边界与限制（M1 切片阶段）
+
+- 切片固定 `p≡1`、固定工资/就业/资本；成本最小化、工资、劳动市场、财政、分位账本、微观采样人口层、不确定性（LHS/PRCC）、完整 10×12 网格等均属后续里程碑（M2–M5）。
+- 仅 `policy.gov_spending` 卡可运行；其余卡片与 `counterfactuals` 会在 `validate` 阶段报“未实现”。
+- 切片数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录了官方来源与待取数状态。
+
+## 路线图（M2–M7，同一份设计文档）
+
+- **M2 中观内核（全网格 10×12）**：技术块、生产/配给/规则 R/联合成本最小化（多初值 + 相对 KKT<1e-8）/价格/投资、工资、劳动市场、确定性分位账本与 LES、财政（含整季融资固定点）、分配；全套 I1–I14 与稳定性。
+- **M3 微观配额采样层**：先 1 后余数配额、层内 raking 权重、整数事件、空层补充与重定龄、末位保护、固定 N、抽样噪声、I9 门禁。
+- **M4 参数包与校准**：`china_coarse` 填数、`g^w` 与中心值标定（中性 `Def/Y=0`）、留出对照、反演一致性/唯一性、体检。
+- **M5 不确定性、稳定性与追踪**：LHS/MC（meso-only, 400）、PRCC+bootstrap、结构网格、方向测试、稳定性硬门禁、依赖追踪、MC 预算硬门禁。
+- **M6 场景 DSL 完整 + 示例**：15 类卡全实现、`counterfactuals`、sanity 指标、`uncertainty: keep` / `monte_carlo` / `scope` 等 DSL 全集、17+ 示例。
+- **M7 报告、CLI 与收尾**：0–9 节完整报告、数据字典、局限卡、数据绑定/离线/交互测试、README、性能定稿、端到端回归。
+- **M0/M1 终审遗留（deferred minors → M2/M4/M6 处理）**：DSL 全集字段（`uncertainty: keep`、`monte_carlo`、`scope`、`instrument` 约束等）；季度编码 `year*4+q` 与 checks 0-based 标签统一；`datafeas` 拟合健壮性（`res.success`、偏斜输入）；CLI 写工件阶段异常映射（4）；顶层非字符串键 YAML；`eta=1` 零值边界等。
+
+## 开发约定
+
+- 依赖：`pydantic>=2.7, numpy>=1.26, scipy>=1.11, polars>=0.20, PyYAML>=6.0, Jinja2>=3.1`；dev `pytest>=8.0`（见 `pyproject.toml` / `uv.lock`）。
+- 全实际量（基期不变价、相对价格归一）；恒等式每季断言相对残差 <1e-8；机制内数值求解容差 1e-11；同 `(scenario, seed)` 逐位一致。
+- 报告离线：`report.html` 单文件、内嵌 JSON 数据、无任何 `http(s)` 外链；场景名等进入 JSON/HTML 前均转义。
+
+## License
+
+尚未添加 LICENSE 文件（默认保留所有权利）。
