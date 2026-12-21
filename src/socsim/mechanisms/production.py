@@ -62,3 +62,28 @@ def evaluate(grid: Grid, base: CalibratedBase, p: dict[str, float],
         Y_act = base.Y0 * A * u_F
         return {"u_L_E": u_L_E, "u_L_N": u_L_N, "u_ai": u_ai, "u_E": u_E, "u_Z": u_Z,
                 "u_KC": u_KC, "u_F": u_F, "ad": ad, "A": A, "Y_act": Y_act}
+
+
+@dataclass(frozen=True)
+class Allocation:
+    Yd: np.ndarray
+    Y: np.ndarray
+    xi: np.ndarray        # 行业实现率 ξ_j ∈ [0,1]（未受限=1）
+    ED: np.ndarray        # 未满足需求
+    C_r: np.ndarray
+    G_r: np.ndarray
+    NX_r: np.ndarray
+    u: np.ndarray         # u_j = Y_j / Y^act_j ∈ [0,1]
+
+
+def allocate_slice(Y_act, C, G, NX) -> Allocation:
+    """切片版配给 + 规则 R（无投资：E^I=0、D^inv=0、r'_j=ξ_j）。"""
+    Y_act = np.asarray(Y_act, float); C = np.asarray(C, float)
+    G = np.asarray(G, float); NX = np.asarray(NX, float)
+    Yd = C + G + NX
+    Y = np.minimum(Yd, Y_act)
+    xi = np.where(Yd > 0, Y / np.where(Yd > 0, Yd, 1.0), 1.0)
+    ED = np.maximum(0.0, Yd - Y_act)
+    C_r, G_r, NX_r = xi * C, xi * G, xi * NX
+    u = np.where(Y_act > 0, Y / np.where(Y_act > 0, Y_act, 1.0), 0.0)
+    return Allocation(Yd=Yd, Y=Y, xi=xi, ED=ED, C_r=C_r, G_r=G_r, NX_r=NX_r, u=u)
