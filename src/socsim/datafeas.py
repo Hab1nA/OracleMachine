@@ -25,9 +25,9 @@ def ipf(seed: np.ndarray, row_totals, col_totals, tol: float = 1e-9, max_iter: i
         raise ValueError("negative entries not allowed")
     if abs(float(r.sum()) - float(c.sum())) > 1e-8 * max(1.0, float(r.sum())):
         raise ValueError("row and column totals must match")
-    if np.any(M.sum(axis=1) == 0) and np.any(r > 0):
+    if np.any((M.sum(axis=1) == 0) & (r > 0)):
         raise ValueError("zero seed row with positive row total")
-    if np.any(M.sum(axis=0) == 0) and np.any(c > 0):
+    if np.any((M.sum(axis=0) == 0) & (c > 0)):
         raise ValueError("zero seed column with positive column total")
     dev = math.inf
     for it in range(1, max_iter + 1):

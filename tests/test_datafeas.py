@@ -24,6 +24,30 @@ def test_ipf_rejects_mismatched_totals():
         raise AssertionError("expected ValueError")
 
 
+def test_ipf_allows_structural_zero_row_and_column():
+    # Zero seed row paired with zero row total is a valid structural zero.
+    M, info = ipf(np.array([[0.0, 0.0], [1.0, 1.0]]), np.array([0.0, 2.0]), np.array([1.0, 1.0]))
+    assert info["max_rel_dev"] < 1e-8
+    assert np.allclose(M.sum(axis=1), [0.0, 2.0], rtol=1e-8)
+    assert np.allclose(M.sum(axis=0), [1.0, 1.0], rtol=1e-8)
+    assert np.allclose(M, [[0.0, 0.0], [1.0, 1.0]], rtol=1e-8)
+    # Zero seed column paired with zero column total is equally valid.
+    M2, info2 = ipf(np.array([[0.0, 1.0], [0.0, 1.0]]), np.array([1.0, 1.0]), np.array([0.0, 2.0]))
+    assert info2["max_rel_dev"] < 1e-8
+    assert np.allclose(M2.sum(axis=1), [1.0, 1.0], rtol=1e-8)
+    assert np.allclose(M2.sum(axis=0), [0.0, 2.0], rtol=1e-8)
+    assert np.allclose(M2, [[0.0, 1.0], [0.0, 1.0]], rtol=1e-8)
+
+
+def test_ipf_rejects_zero_seed_row_with_positive_total():
+    try:
+        ipf(np.array([[0.0, 0.0], [1.0, 1.0]]), np.array([1.0, 1.0]), np.array([1.0, 1.0]))
+    except ValueError as e:
+        assert "zero seed row" in str(e)
+    else:
+        raise AssertionError("expected ValueError")
+
+
 def test_ipf_fixture_margins_under_threshold():
     fx = yaml.safe_load(Path("packs/china_coarse/fixtures/employment_margins.yaml").read_text(encoding="utf-8"))
     M, info = ipf(np.array(fx["seed"]), np.array(fx["industry_margin"]), np.array(fx["occupation_margin"]))
