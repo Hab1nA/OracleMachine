@@ -25,3 +25,30 @@ def test_cli_run_bad_scenario_returns_2(tmp_path):
     bad.write_text(yaml.safe_dump({"name": "b", "pack": "mini_slice", "horizon": {"start_year": 2025, "years": 0}}),
                    encoding="utf-8")
     assert main(["run", str(bad), "-o", str(tmp_path / "o"), "--packs-dir", "packs"]) == 2
+
+
+def test_cli_run_invariant_violation_returns_3(tmp_path, monkeypatch, capsys):
+    import socsim.runner as runner
+    from socsim.accounting import Check, InvariantViolation
+
+    def boom(pk, sc):
+        raise InvariantViolation([Check("I4", 1.0)], 0)
+
+    monkeypatch.setattr(runner, "run_slice", boom)
+    code = main(["run", "scenarios/examples/01_slice_gov_spending.yaml",
+                 "-o", str(tmp_path / "o3"), "--packs-dir", "packs"])
+    assert code == 3
+    assert "ERROR:" in capsys.readouterr().err
+
+
+def test_cli_run_runtime_error_returns_4(tmp_path, monkeypatch, capsys):
+    import socsim.runner as runner
+
+    def boom(pk, sc):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(runner, "run_slice", boom)
+    code = main(["run", "scenarios/examples/01_slice_gov_spending.yaml",
+                 "-o", str(tmp_path / "o4"), "--packs-dir", "packs"])
+    assert code == 4
+    assert "ERROR: RuntimeError: boom" in capsys.readouterr().err

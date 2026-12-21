@@ -24,8 +24,7 @@ class RunResult:
 
 def resolved_config(pack: Pack, scenario: Scenario, ablation: str | None) -> dict:
     return {
-        "pack": pack.meta.model_dump(),
-        "pack_params": {k: {"cls": v.cls.value, "value": v.value} for k, v in sorted(pack.params.items())},
+        "pack": pack.model_dump(mode="json"),
         "scenario": scenario.model_dump(mode="json"),
         "ablation": ablation,
     }

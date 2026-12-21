@@ -42,8 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "run":
         from pathlib import Path
         import json
-        import numpy as np
         import polars as pl
+        from socsim.accounting import InvariantViolation
         from socsim.pack import (ScenarioValidationError, find_pack_path, load_pack,
                                  load_scenario, validate_pack, validate_scenario)
         from socsim.runner import run_slice
@@ -59,7 +59,14 @@ def main(argv: list[str] | None = None) -> int:
         except (ValueError, FileNotFoundError) as e:
             print(f"ERROR: {e}", file=sys.stderr)
             return 2
-        res = run_slice(pk, sc)
+        try:
+            res = run_slice(pk, sc)
+        except InvariantViolation as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 3
+        except Exception as e:
+            print(f"ERROR: {type(e).__name__}: {e}", file=sys.stderr)
+            return 4
         out = Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
         cols: dict[str, object] = {"quarter": res.quarters}

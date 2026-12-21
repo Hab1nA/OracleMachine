@@ -48,3 +48,22 @@ def test_demand_positive_card_raises_demand(ctx):
     assert np.all(d1.G > d0.G)
     assert np.allclose((d1.C + d1.G + d1.NX) - (d0.C + d0.G + d0.NX),
                        0.05 * np.asarray(pk.data.demand.G_share) * b.Y0.sum())
+
+
+def test_multiple_gov_spending_cards_last_wins(ctx):
+    pk, g, b, p = ctx
+    c1 = GovSpendingCard(type="policy.gov_spending", delta_gdp_share=0.05, start_year=2025)
+    c2 = GovSpendingCard(type="policy.gov_spending", delta_gdp_share=0.03, start_year=2025)
+    d0 = slice_demand(pk, b, p, active_cards=[])
+    d_both = slice_demand(pk, b, p, active_cards=[c1, c2])
+    d_last = slice_demand(pk, b, p, active_cards=[c2])
+    assert np.allclose(d_both.G - d0.G, d_last.G - d0.G)
+    assert np.allclose((d_both.C + d_both.G + d_both.NX) - (d0.C + d0.G + d0.NX),
+                       0.03 * np.asarray(pk.data.demand.G_share) * b.Y0.sum())
+
+
+def test_negative_g_share_raises(ctx):
+    pk, g, b, p = ctx
+    card = GovSpendingCard(type="policy.gov_spending", delta_gdp_share=-0.1, start_year=2025)
+    with pytest.raises(ValueError, match="G would be negative"):
+        slice_demand(pk, b, {**p, "g_share": 0.05}, active_cards=[card])

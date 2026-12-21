@@ -19,12 +19,15 @@ def slice_demand(pack: Pack, base: CalibratedBase, p: dict[str, float], active_c
     delta_g = 0.0
     for card in active_cards:
         if getattr(card, "type", None) == "policy.gov_spending":
-            delta_g += float(card.delta_gdp_share)
+            delta_g = float(card.delta_gdp_share)
+    g_share_eff = float(p["g_share"]) + delta_g
+    if g_share_eff < 0:
+        raise ValueError("G would be negative: g_share + delta_g < 0")
     Y_pot = float(np.sum(base.Y0))
     nx_share = np.asarray(pack.data.demand.NX_share, float)
     g_share_vec = np.asarray(pack.data.demand.G_share, float)
     NX = nx_share * base.Y0
-    G = (float(p["g_share"]) + delta_g) * g_share_vec * Y_pot
+    G = g_share_eff * g_share_vec * Y_pot
     G0 = float(p["g_share"]) * g_share_vec * Y_pot
     C = base.Y0 - nx_share * base.Y0 - G0
     if np.any(C <= 0):

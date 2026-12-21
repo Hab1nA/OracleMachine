@@ -1,9 +1,8 @@
-import json
 import numpy as np
 import pytest
 from pathlib import Path
-from socsim.pack import load_pack, load_scenario
-from socsim.runner import run_slice, config_hash
+from socsim.pack import load_pack
+from socsim.runner import config_hash, resolved_config, run_slice
 
 
 @pytest.fixture()
@@ -69,3 +68,13 @@ def test_card_start_year_respected(pk):
     res = run_slice(pk, _sc(pk, cards=[card]))
     assert np.allclose(res.series["ED"][:4], 0.0, atol=1e-12)     # 2025 四年（4 季）卡未生效
     assert np.all(res.series["ED"][4] > 0)       # 2026 起生效 → 配给
+
+
+def test_resolved_config_hash_covers_pack_data(pk):
+    sc = _sc(pk)
+    cfg0 = resolved_config(pk, sc, None)
+    assert cfg0["pack"]["data"]["employment"][0][0] == 2.0
+    new_emp = [[2.5, *pk.data.employment[0][1:]], *pk.data.employment[1:]]
+    new_data = pk.data.model_copy(update={"employment": new_emp})
+    pk2 = pk.model_copy(update={"data": new_data})
+    assert config_hash(resolved_config(pk2, sc, None)) != config_hash(cfg0)
