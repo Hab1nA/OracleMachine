@@ -1,0 +1,8 @@
+name: "slice: +5pp gov spending"
+pack: mini_slice
+seed: 42
+horizon: { start_year: 2025, years: 2 }
+cards:
+  - type: policy.gov_spending
+    delta_gdp_share: 0.05
+    start_year: 2025

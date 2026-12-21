@@ -1,0 +1,5 @@
+name: "slice baseline"
+pack: mini_slice
+seed: 42
+horizon: { start_year: 2025, years: 2 }
+cards: []
