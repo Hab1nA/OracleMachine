@@ -24,12 +24,25 @@ def monthly_to_quarter_amount(x: float) -> float:
 
 
 def find_pack_path(packs_dir: Path, name: str) -> Path:
+    if Path(name).name != name or name in ("", ".", ".."):
+        raise ValueError(f"invalid pack name: {name!r}")
     return Path(packs_dir) / name / "pack.yaml"
 
 
-def load_pack(path: Path) -> Pack:
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+def _load_yaml_mapping(path: Path, what: str):
+    text = Path(path).read_text(encoding="utf-8")
     try:
+        raw = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise ValueError(f"invalid YAML in {path}: {e}") from e
+    if not isinstance(raw, dict):
+        raise ValueError(f"{what} YAML must be a mapping: {path}")
+    return raw
+
+
+def load_pack(path: Path) -> Pack:
+    try:
+        raw = _load_yaml_mapping(path, "pack")
         return Pack(**raw)
     except ValidationError as e:
         raise ValueError(f"pack schema error in {path}: {e}") from e
@@ -37,6 +50,10 @@ def load_pack(path: Path) -> Pack:
 
 def validate_pack(pack: Pack) -> None:
     errs: list[str] = []
+    allowed = set(FREE_PARAMS) | set(FIXED_SLICE)
+    unknown = sorted(set(pack.params) - allowed)
+    if unknown:
+        errs.append(f"unknown params: {unknown}")
     free = sorted(n for n, p in pack.params.items() if p.cls.value == "free")
     if free != sorted(FREE_PARAMS):
         missing = sorted(set(FREE_PARAMS) - set(free))
@@ -52,16 +69,39 @@ def validate_pack(pack: Pack) -> None:
         p = pack.params.get(name)
         if p is not None and (p.low is None or p.high is None):
             errs.append(f"free param {name} needs low/high")
+
+    def _val(name: str) -> float | None:
+        p = pack.params.get(name)
+        return None if p is None else p.value
+
+    ai_share_0 = _val("ai_share_0")
+    if ai_share_0 is not None and not (0.0 < ai_share_0 < 1.0):
+        errs.append(f"ai_share_0 must satisfy 0 < ai_share_0 < 1, got {ai_share_0}")
+    q_A0 = _val("q_A0")
+    if q_A0 is not None and not (q_A0 > 0.0):
+        errs.append(f"q_A0 must be > 0, got {q_A0}")
+    theta0 = _val("theta0")
+    if theta0 is not None and not (theta0 > 0.0):
+        errs.append(f"theta0 must be > 0, got {theta0}")
+    r = _val("r"); delta_A = _val("delta_A"); delta_C = _val("delta_C")
+    if r is not None and delta_A is not None and not (r + delta_A > 0.0):
+        errs.append(f"r + delta_A must be > 0, got {r + delta_A}")
+    if delta_A is not None and delta_A < 0.0:
+        errs.append(f"delta_A must be >= 0, got {delta_A}")
+    if delta_C is not None and delta_C < 0.0:
+        errs.append(f"delta_C must be >= 0, got {delta_C}")
     if errs:
         raise ValueError("pack validation failed: " + "; ".join(errs))
 
 
 def load_scenario(path: Path) -> Scenario:
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     try:
+        raw = _load_yaml_mapping(path, "scenario")
         return Scenario(**raw)
     except ValidationError as e:
         raise ScenarioValidationError([f"scenario schema error: {e}"]) from e
+    except ValueError as e:
+        raise ScenarioValidationError([str(e)]) from e
 
 
 def validate_scenario(scenario: Scenario, pack: Pack) -> list[str]:
@@ -81,8 +121,8 @@ def validate_scenario(scenario: Scenario, pack: Pack) -> list[str]:
             if ctype not in IMPLEMENTED_CARDS:
                 errs.append(f"{where}.cards[{k}] type={ctype} 未实现（M6 前仅支持 policy.gov_spending）")
             sy = getattr(c, "start_year", None)
-            if sy is not None and not (start <= sy <= end):
-                errs.append(f"{where}.cards[{k}] start_year={sy} 超出 horizon [{start}, {end}]")
+            if sy is not None and not (start <= sy < end):
+                errs.append(f"{where}.cards[{k}] start_year={sy} 超出 horizon [{start}, {end})")
             ind = getattr(c, "industry", None)
             if ind is not None and ind not in pack.industries:
                 errs.append(f"{where}.cards[{k}] industry={ind!r} 不在 pack.industries")
@@ -98,6 +138,8 @@ def validate_scenario(scenario: Scenario, pack: Pack) -> list[str]:
     _check_cards(scenario.cards, "scenario")
     for j, cf in enumerate(scenario.counterfactuals):
         _check_cards(cf.cards, f"scenario.counterfactuals[{j}]")
+    if scenario.counterfactuals:
+        errs.append("scenario.counterfactuals 未实现（M6 前仅支持 cards）")
     if errs:
         raise ScenarioValidationError(errs)
     return warns

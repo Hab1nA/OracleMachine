@@ -29,13 +29,13 @@ IMPLEMENTED_CARDS: frozenset[str] = frozenset({"policy.gov_spending"})
 
 
 class Param(BaseModel):
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, allow_inf_nan=False)
     cls: ParamClass = Field(alias="class")
     value: float
     low: float | None = None
     high: float | None = None
     dist: Literal["uniform", "triangular", "normal", "fixed"] = "fixed"
-    frequency: Frequency = Frequency.na
+    frequency: Frequency
     source: str = Field(min_length=1)
     source_grade: Literal["A", "B", "C"]
     note: str = ""
@@ -62,7 +62,7 @@ class PackMeta(BaseModel):
 
 
 class PackDemand(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     NX_share: list[float]    # NX_i = NX_share_i * Y0_i
     G_share: list[float]     # sum=1；G_i = g_share * G_share_i * sum(Y0)；C 为基础残差（切片需求中导出）
 
@@ -74,7 +74,7 @@ class PackDemand(BaseModel):
 
 
 class PackData(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     employment: list[list[float]]
     wages: list[list[float]]
     exposure: list[list[float]]
@@ -120,7 +120,7 @@ class Pack(BaseModel):
 # ---- 卡片（v1 全集 15 类；切片仅实现 policy.gov_spending） ----
 
 class _Card(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     start_year: int
     note: str = ""
 
