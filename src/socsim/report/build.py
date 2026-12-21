@@ -30,7 +30,7 @@ def build_report(res: RunResult, out_dir: Path) -> Path:
         "headline": hl,
         "series": {k: np.asarray(v).tolist() for k, v in res.series.items()},
     }
-    env = Environment(loader=FileSystemLoader(str(_HERE)), autoescape=select_autoescape(["html"]))
+    env = Environment(loader=FileSystemLoader(str(_HERE)), autoescape=select_autoescape(["html", "j2"]))
     tpl = env.get_template("template.html.j2")
     # 数据绑定的季度表示（后 8 季展示）
     show_keys = ("Y", "Yd", "Yact", "ED", "u", "xi")
@@ -43,8 +43,10 @@ def build_report(res: RunResult, out_dir: Path) -> Path:
             vals.extend(float(x) for x in arr[idx])
         # 用属性对象而非 dict：Jinja 的 row.values 会优先解析到 dict.values 方法
         rows.append(SimpleNamespace(quarter=q, values=vals))
+    # JSON-in-script 转义：阻断 </script> 且避免 JSON 内出现 `<script` 序列（\u003c 解码后为 `<`）
+    payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/").replace("<", "\\u003c")
     html = tpl.render(meta=payload["meta"], headline=hl, series_cols=cols, series_rows=rows,
-                      payload_json=json.dumps(payload, ensure_ascii=False))
+                      payload_json=payload_json)
     out = out_dir / "report.html"
     out.write_text(html, encoding="utf-8")
     return out
