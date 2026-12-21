@@ -27,32 +27,38 @@ def evaluate(grid: Grid, base: CalibratedBase, p: dict[str, float],
              L: np.ndarray, KC: np.ndarray, KA: np.ndarray, theta: float,
              ad_prev: np.ndarray, sw: SwitchState) -> dict[str, np.ndarray]:
     """按 spec 式 (1)–(5) 的归一化相对形式评估 Y^act、ad 与 A。"""
-    L = np.asarray(L, float)
-    u_c = np.where(grid.mask, L / np.where(grid.mask, grid.L0, 1.0), 0.0)
-    u_L_E = ces(u_c, base.s_E, p["sigma_L"])
-    u_L_N = ces(u_c, base.s_N, p["sigma_L"])
-    u_ai = theta * np.asarray(KA, float) / (base.theta0 * base.KA0)
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        L = np.asarray(L, float)
+        u_c = np.where(grid.mask, L / np.where(grid.mask, grid.L0, 1.0), 0.0)
+        u_L_E = ces(u_c, base.s_E, p["sigma_L"])
+        u_L_N = ces(u_c, base.s_N, p["sigma_L"])
+        u_ai = theta * np.asarray(KA, float) / (base.theta0 * base.KA0)
 
-    if sw.substitution:
-        rho = float(p["rho"])
-        u_E = ces(np.stack([u_L_E, u_ai], axis=-1),
-                  np.stack([1.0 - base.omega, base.omega], axis=-1), rho)
-        r = (rho - 1.0) / rho
-        denom = (1.0 - base.omega) * np.power(u_L_E, r) + base.omega * np.power(u_ai, r)
-        ad = np.where(denom > 0, base.omega * np.power(u_ai, r) / np.where(denom > 0, denom, 1.0), 0.0)
-    else:
-        u_E = u_L_E
-        ad = np.zeros_like(u_ai)
+        if sw.substitution:
+            rho = float(p["rho"])
+            u_E = ces(np.stack([u_L_E, u_ai], axis=-1),
+                      np.stack([1.0 - base.omega, base.omega], axis=-1), rho)
+            r = (rho - 1.0) / rho
+            ai_safe = np.where(u_ai > 0, u_ai, 1.0)
+            ai_r = np.where(u_ai > 0, np.power(ai_safe, r),
+                            np.where(r < 0, np.inf, np.where(r == 0, 1.0, 0.0)))
+            denom = (1.0 - base.omega) * np.power(u_L_E, r) + base.omega * ai_r
+            num = base.omega * ai_r
+            ok = np.isfinite(denom) & (denom > 0)
+            ad = np.where(ok, num / np.where(ok, denom, 1.0), 0.0)
+        else:
+            u_E = u_L_E
+            ad = np.zeros_like(u_ai)
 
-    u_Z = ces(np.stack([u_E, u_L_N], axis=-1),
-              np.stack([base.alpha, 1.0 - base.alpha], axis=-1), float(p["sigma"]))
-    u_KC = np.asarray(KC, float) / base.KC0
-    u_F = ces(np.stack([u_KC, u_Z], axis=-1),
-              np.stack([base.psi, 1.0 - base.psi], axis=-1), float(p["kappa"]))
-    if sw.substitution and sw.complementarity:
-        A = np.exp(float(p["kappa_comp"]) * (np.asarray(ad_prev, float) - base.ad0))
-    else:
-        A = np.ones_like(u_F)
-    Y_act = base.Y0 * A * u_F
-    return {"u_L_E": u_L_E, "u_L_N": u_L_N, "u_ai": u_ai, "u_E": u_E, "u_Z": u_Z,
-            "u_KC": u_KC, "u_F": u_F, "ad": ad, "A": A, "Y_act": Y_act}
+        u_Z = ces(np.stack([u_E, u_L_N], axis=-1),
+                  np.stack([base.alpha, 1.0 - base.alpha], axis=-1), float(p["sigma"]))
+        u_KC = np.asarray(KC, float) / base.KC0
+        u_F = ces(np.stack([u_KC, u_Z], axis=-1),
+                  np.stack([base.psi, 1.0 - base.psi], axis=-1), float(p["kappa"]))
+        if sw.substitution and sw.complementarity:
+            A = np.exp(float(p["kappa_comp"]) * (np.asarray(ad_prev, float) - base.ad0))
+        else:
+            A = np.ones_like(u_F)
+        Y_act = base.Y0 * A * u_F
+        return {"u_L_E": u_L_E, "u_L_N": u_L_N, "u_ai": u_ai, "u_E": u_E, "u_Z": u_Z,
+                "u_KC": u_KC, "u_F": u_F, "ad": ad, "A": A, "Y_act": Y_act}

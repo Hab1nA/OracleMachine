@@ -1,3 +1,4 @@
+import warnings
 import numpy as np
 import pytest
 from pathlib import Path
@@ -92,3 +93,25 @@ def test_base_kkt_conditions_hold(ctx):
     assert np.max(np.abs(ratios_K / ratios_K.mean() - 1.0)) < 1e-5
     all_ratios = np.concatenate([ratios_L, ratios_K])
     assert np.max(np.abs(all_ratios / all_ratios.mean() - 1.0)) < 1e-5
+
+
+def test_substitution_rho_below_one_with_zero_ai_is_finite(ctx):
+    pk, g, b, p = ctx
+    ad_prev = np.full(len(g.industries), b.ad0)
+    KA0 = np.zeros_like(b.KA0)
+
+    p_low = dict(p, rho=0.5)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ev = evaluate(g, b, p_low, g.L0.copy(), b.KC0.copy(), KA0, p["theta0"],
+                      ad_prev, SwitchState())
+    assert np.all(np.isfinite(ev["ad"])) and np.all(ev["ad"] == 0.0)
+    assert np.all(np.isfinite(ev["Y_act"]))
+
+    p_high = dict(p, rho=2.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ev2 = evaluate(g, b, p_high, g.L0.copy(), b.KC0.copy(), KA0, p["theta0"],
+                       ad_prev, SwitchState())
+    assert np.all(np.isfinite(ev2["ad"])) and np.all(ev2["ad"] == 0.0)
+    assert np.all(np.isfinite(ev2["Y_act"])) and np.all(ev2["Y_act"] > 0)
