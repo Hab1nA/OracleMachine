@@ -15,6 +15,11 @@ def test_ipf_reproduces_margins():
     assert np.allclose(M.sum(axis=1), r, rtol=1e-8) and np.allclose(M.sum(axis=0), c, rtol=1e-8)
 
 
+def test_ipf_converges_in_multiple_iterations():
+    M, info = ipf(np.array([[1., 2.], [3., 4.]]), np.array([30., 70.]), np.array([50., 50.]))
+    assert info["iterations"] >= 2 and info["max_rel_dev"] < 1e-8
+
+
 def test_ipf_rejects_mismatched_totals():
     try:
         ipf(np.ones((2, 2)), np.array([1.0, 1.0]), np.array([1.0, 2.0]))

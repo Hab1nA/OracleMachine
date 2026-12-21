@@ -1,5 +1,5 @@
 import numpy as np
-from socsim.accounting import Check, InvariantViolation, assert_checks, rel_residual, slice_checks
+from socsim.accounting import InvariantViolation, assert_checks, rel_residual, slice_checks
 
 
 def _good_q():

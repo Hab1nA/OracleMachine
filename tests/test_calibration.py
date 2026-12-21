@@ -26,6 +26,8 @@ def test_weights_sum_to_one(pk):
     assert np.all((b.omega > 0) & (b.omega < 1))
     assert np.all((b.alpha > 0) & (b.alpha < 1))
     assert np.all((b.psi > 0) & (b.psi < 1))
+    assert np.allclose(b.s_E[0], (g.w0 * g.L0 * g.x * g.mask)[0] / b.V_E[0])
+    assert np.allclose(b.V_E[0], (g.w0 * g.L0 * g.x * g.mask)[0].sum())
 
 
 def test_omega_equals_ai_share_0(pk):

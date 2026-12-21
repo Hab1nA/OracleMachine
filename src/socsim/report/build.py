@@ -32,7 +32,7 @@ def build_report(res: RunResult, out_dir: Path) -> Path:
     }
     env = Environment(loader=FileSystemLoader(str(_HERE)), autoescape=select_autoescape(["html", "j2"]))
     tpl = env.get_template("template.html.j2")
-    # 数据绑定的季度表示（后 8 季展示）
+    # 数据绑定的季度表示（全部季度）
     show_keys = ("Y", "Yd", "Yact", "ED", "u", "xi")
     cols = [f"{k}_{j}" for k in show_keys for j in range(np.asarray(res.series["Y"]).shape[1])]
     rows = []

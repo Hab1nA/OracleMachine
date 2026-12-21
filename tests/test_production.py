@@ -42,13 +42,14 @@ def test_evaluate_ablation_switch_substitution_off(ctx):
     pk, g, b, p = ctx
     L = g.L0.copy() * 1.0
     KA = b.KA0 * 3.0
-    ad_prev = np.full(len(g.industries), b.ad0)
+    ad_prev = np.full(len(g.industries), b.ad0 + 0.05)
     on = evaluate(g, b, p, L, b.KC0.copy(), KA, p["theta0"], ad_prev, SwitchState())
     off = evaluate(g, b, p, L, b.KC0.copy(), KA, p["theta0"], ad_prev,
                    SwitchState(substitution=False))
     assert np.all(on["ad"] > b.ad0) and np.all(off["ad"] == 0.0)
     assert np.all(on["Y_act"] > off["Y_act"])       # 替代通道：AI 贡献使产出更高
-    assert np.allclose(off["A"], 1.0)
+    assert np.allclose(off["A"], 1.0)               # 关闭替代同时冻结互补项
+    assert np.all(on["A"] > 1.0)
 
 
 def test_complementarity_uses_lagged_ad(ctx):
