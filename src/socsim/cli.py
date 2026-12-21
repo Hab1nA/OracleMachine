@@ -40,8 +40,38 @@ def main(argv: list[str] | None = None) -> int:
         print(f"OK: {args.scenario}（pack={pk.meta.name}）")
         return 0
     if args.cmd == "run":
-        print("run: 尚未实现（Task 11）", file=sys.stderr)
-        return 4
+        from pathlib import Path
+        import json
+        import numpy as np
+        import polars as pl
+        from socsim.pack import (ScenarioValidationError, find_pack_path, load_pack,
+                                 load_scenario, validate_pack, validate_scenario)
+        from socsim.runner import run_slice
+        try:
+            sc = load_scenario(Path(args.scenario))
+            pk = load_pack(find_pack_path(Path(args.packs_dir), sc.pack))
+            validate_pack(pk)
+            validate_scenario(sc, pk)
+        except ScenarioValidationError as e:
+            for msg in e.errors:
+                print(f"ERROR: {msg}", file=sys.stderr)
+            return 2
+        except (ValueError, FileNotFoundError) as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 2
+        res = run_slice(pk, sc)
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        cols: dict[str, object] = {"quarter": res.quarters}
+        for key, arr in res.series.items():
+            for j in range(arr.shape[1]):
+                cols[f"{key}_{j}"] = arr[:, j].tolist()
+        pl.DataFrame(cols).write_parquet(out / "results_meso.parquet")
+        cfg_rec = {"hash": res.meta["config_hash"], "resolved_config": res.meta["resolved_config"]}
+        (out / "resolved_config.json").write_text(
+            json.dumps(cfg_rec, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+        print(f"OK: run -> {out}  (config_hash={res.meta['config_hash'][:12]})")
+        return 0
     print("sensitivity: M5 后实现", file=sys.stderr)
     return 4
 
