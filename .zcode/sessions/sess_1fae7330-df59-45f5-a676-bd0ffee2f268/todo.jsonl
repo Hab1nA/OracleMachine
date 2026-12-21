@@ -1,0 +1,6 @@
+{"session_id": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268", "content": "探索项目上下文；定位/提问/路线选择", "status": "completed", "priority": "high", "position": 0, "time_created": 1797853193183, "time_updated": 1797853193183}
+{"session_id": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268", "content": "五轮独立审查（12 份）与 v0.1→v0.4.2 迭代修订", "status": "completed", "priority": "high", "position": 1, "time_created": 1797853193183, "time_updated": 1797853193183}
+{"session_id": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268", "content": "迁移设计文档到 OracleMachine 工作区", "status": "completed", "priority": "high", "position": 2, "time_created": 1797853193183, "time_updated": 1797853193183}
+{"session_id": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268", "content": "按 writing-plans 写 M0+M1 实施计划（含自审修正）", "status": "completed", "priority": "high", "position": 3, "time_created": 1797853193183, "time_updated": 1797853193183}
+{"session_id": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268", "content": "向用户呈交计划并选择执行方式（subagent-driven / inline）", "status": "in_progress", "priority": "high", "position": 4, "time_created": 1797853193183, "time_updated": 1797853193183}
+{"session_id": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268", "content": "执行 M0+M1 计划（待用户选择执行方式）", "status": "pending", "priority": "medium", "position": 5, "time_created": 1797853193183, "time_updated": 1797853193183}

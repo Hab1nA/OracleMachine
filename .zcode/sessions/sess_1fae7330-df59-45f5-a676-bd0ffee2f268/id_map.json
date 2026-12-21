@@ -1,0 +1,22 @@
+{
+  "main": {
+    "old": "sess_2955b21c-7a2b-4dba-ad3e-b7e9546284a2",
+    "new": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268"
+  },
+  "sessions": {
+    "sess_2955b21c-7a2b-4dba-ad3e-b7e9546284a2": "sess_1fae7330-df59-45f5-a676-bd0ffee2f268",
+    "sess_subagent_agent_50de6f90-4abe-4bb5-b4db-b9b37970c342": "sess_subagent_agent_eff4564f-6bfd-434f-88f1-d7973f5108da",
+    "sess_subagent_agent_d1cd37b9-d7d7-46c1-a5a2-3b264ef29608": "sess_subagent_agent_93e8243d-e539-4630-a44b-14316fcc7538",
+    "sess_subagent_agent_df4754fd-d2eb-4631-9cee-00f9bdeb9d7e": "sess_subagent_agent_2d1e1ea4-c8a0-46a7-95c2-c5f0767deac7",
+    "sess_subagent_agent_822184df-98cd-424c-bd7b-f31ba8fa52c2": "sess_subagent_agent_3cccea61-c6f3-48fd-8470-1f1ddc7c16d9",
+    "sess_subagent_agent_a108c0d8-9aeb-4683-9a5f-ecf75ad2c478": "sess_subagent_agent_72de452b-e7f0-40e4-bbfa-702f0742c9e6",
+    "sess_subagent_agent_628554b4-bf4f-4bf2-8389-53f68bca6bf2": "sess_subagent_agent_5ebfb5dd-2357-4191-96f6-507adf6b1a0d",
+    "sess_subagent_agent_6e841768-3caa-461c-922f-17eef4f6bf1d": "sess_subagent_agent_392458f3-ab0f-48c0-9bc2-3ce2e0c775c9",
+    "sess_subagent_agent_459a801b-f1ff-4930-8b77-32d660fb5963": "sess_subagent_agent_64e16cb8-58c9-4fe4-953a-73426edebbd5",
+    "sess_subagent_agent_987e0511-91b3-4b09-949e-5947462c4a39": "sess_subagent_agent_12aaf4fb-bb6d-4f65-8cdb-c373141b5bbc",
+    "sess_subagent_agent_8fadfa2b-3ab9-4d7d-96a1-3b9b4bf914ea": "sess_subagent_agent_af19e543-e7cf-4b6b-969d-9adb9bdd0aec",
+    "sess_subagent_agent_b9d6c714-a592-49df-bd0e-c00ebd7c578e": "sess_subagent_agent_a7c7a4a0-ccd6-4c05-aefc-c67826a3df31",
+    "sess_subagent_agent_805d96d7-c150-4ae1-bf41-cb60ea582ce7": "sess_subagent_agent_6d9bf846-b2c5-4566-87aa-00578bdb5aeb",
+    "sess_subagent_agent_395c254b-f93d-4ea3-b69c-4625ec373663": "sess_subagent_agent_f97d67ce-bf79-4d6e-9a71-27c7c9b93b63"
+  }
+}
