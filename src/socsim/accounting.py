@@ -42,6 +42,10 @@ def slice_checks(q: dict[str, np.ndarray]) -> list[Check]:
     Cr, Gr, NXr = (np.asarray(q[k], float) for k in ("Cr", "Gr", "NXr"))
     W, GOS, T_A = (np.asarray(q[k], float) for k in ("W", "GOS", "T_A"))
 
+    arrays = (Y, Yact, Yd, u, xi, ED, Cr, Gr, NXr, W, GOS, T_A)
+    if not all(np.all(np.isfinite(a)) for a in arrays):
+        return [Check(code, float("inf")) for code in ("I3", "I4", "I10", "I12")]
+
     checks: list[Check] = []
     # I3: p_i Y_i = W_i + GOS_i + T^A_i（切片 p=1）
     checks.append(Check("I3", _max_rel(Y, W + GOS + T_A)))

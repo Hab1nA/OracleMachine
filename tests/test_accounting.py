@@ -34,3 +34,20 @@ def test_slice_checks_detect_break():
         assert e.quarter == 3 and "I4" in str(e)
     else:
         raise AssertionError("expected InvariantViolation")
+
+
+def test_slice_checks_reject_non_finite_inputs():
+    for key in ("u", "xi", "ED"):
+        q = _good_q()
+        q[key] = q[key].copy()
+        q[key][0] = np.nan
+        checks = slice_checks(q)
+        assert len(checks) == 4
+        assert all(not c.ok for c in checks), key
+        try:
+            assert_checks(checks, quarter=2)
+        except InvariantViolation as e:
+            assert e.quarter == 2
+        else:
+            raise AssertionError(f"expected InvariantViolation for NaN in {key}")
+    assert all(c.ok for c in slice_checks(_good_q()))
