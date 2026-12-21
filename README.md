@@ -31,7 +31,24 @@ uv run socsim run scenarios/examples/01_slice_gov_spending.yaml -o runs/slice_de
 uv run pytest -v -s
 ```
 
-示例场景：`scenarios/examples/00_slice_baseline.yaml`、`01_slice_gov_spending.yaml`（+5pp 政府购买）、`02_slice_gov_spending_negative.yaml`（-5pp）。
+示例场景：`scenarios/examples/00_slice_baseline.yaml`、`01_slice_gov_spending.yaml`（+5pp 政府购买）、`02_slice_gov_spending_negative.yaml`（-5pp）、`03_china_baseline.yaml`（中国粗颗粒包基准）、`04_china_gov_spending.yaml`（中国 +5pp 政府购买）。
+
+```bash
+# 中国粗颗粒包（10 行业 × 12 职业组）
+uv run socsim validate scenarios/examples/03_china_baseline.yaml
+uv run socsim run scenarios/examples/04_china_gov_spending.yaml -o runs/china_gov
+#   → 2024 基准：ΣY0 = 33.7 万亿元/季（≈134.9 万亿元/年）；+5pp 政府购买首季约 1.69 万亿元/季需求落空（配给）
+```
+
+## 中国粗颗粒参数包（`packs/china_coarse/`）
+
+把机器的“社会”初始化成当前中国：**10 行业组 × 12 职业组 = 120 单元**。
+
+- `packs/china_coarse/pack.yaml`：由 `scripts/build_china_pack.py` 生成（改锚点后重跑即可复现）。
+- `packs/china_coarse/SOURCES.md`：每个锚点的来源、口径、推导步骤与已知限制。
+- 锚点（基准年 2024）：就业**结构**取 2020 七普长表样本占比（行业大类 4-4、职业中类 4-6），总量按 2024 年全国就业 73,439 万缩放，经 **IPF** 合成 10×12 就业矩阵；行业工资取 2024 城镇非私营分行业平均工资（表 4-12）并交叉职业溢价，整体缩放使总工资 = 52%×GDP（劳动报酬份额锚）；Y0 = 分行业增加值份额（2023 表 3-6）× 2024 GDP/4、K^C 由“劳动份额 52%”反解；政府消费 16.63%、净出口 2.84%（支出法 GDP 表 3-10/3-11）；AI 暴露度为文献代理（Frey–Osborne + Eloundou 等权平均 × 行业调制，C 级先验）。
+- 用它跑切片得到：基期 ΣY0 = 337,271 亿元/季（= 134.9 万亿元/年，与 2024 GDP 对齐）、u=1、ξ=1；`+5pp 政府购买`时首季约 1.69 万亿元/季需求落空（`ED`），政府购买实现额 < 计划额。
+- **注意**：这是“锚点包”不是官方校准；当前内核仍是 M1 切片（固定价格/工资/就业/资本），只能演示“需求冲击 → 配给 → 产出/未满足需求 + ad/TFP 互补”；就业/工资/财政/分配等动态属 M2–M5。
 
 ## 场景卡（M1 支持范围）
 
@@ -55,8 +72,12 @@ cards:
 ```
 packs/
   mini_slice/pack.yaml              # M1 切片参数包（3 行业 × 6 职业组，示意数值）
+  china_coarse/pack.yaml            # 中国粗颗粒参数包 v0.1（10 行业 × 12 职业组，锚点见 SOURCES.md）
+  china_coarse/SOURCES.md           # 来源 / 推导 / 限制
   china_coarse/fixtures/*.yaml      # M0 数据可行性工具 fixtures（示意数据，非官方）
-scenarios/examples/*.yaml           # M1 示例场景
+scenarios/examples/*.yaml           # 示例场景（切片 3 个 + 中国包 2 个）
+scripts/build_china_pack.py         # 中国粗颗粒包建包脚本（IPF / 工资 / 暴露度 / 资本 / 参数）
+src/socsim/
 src/socsim/
   schema.py                         # 四类参数 registry / 15 类卡片 / Scenario / Horizon
   pack.py                           # 加载 / 校验 / 频率换算 / 覆盖规则

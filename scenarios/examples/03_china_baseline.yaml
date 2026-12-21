@@ -1,0 +1,5 @@
+name: "china_coarse baseline"
+pack: china_coarse
+seed: 42
+horizon: { start_year: 2025, years: 2 }
+cards: []
