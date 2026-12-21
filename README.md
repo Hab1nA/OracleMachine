@@ -108,4 +108,4 @@ docs/
 
 ## License
 
-尚未添加 LICENSE 文件（默认保留所有权利）。
+[MIT](LICENSE) © 2026 Hab1nA
