@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>socsim 垂直切片报告</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 2rem; max-width: 960px; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.05rem; margin-top: 1.6rem; }
+  .card { border: 1px solid #d0d7de; border-radius: 8px; padding: 12px 16px; margin: 12px 0; background: #fafbfc; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #c8ced6; padding: 4px 10px; font-size: 0.92rem; }
+  .muted { color: #57606a; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<h1>socsim · M1 垂直切片报告</h1>
+<p class="muted">场景：{{ meta.scenario_name }} ｜ 参数包：{{ meta.pack_name }} ｜ config_hash：{{ meta.config_hash[:16] }}… ｜ 季数：{{ meta.n_quarters }}</p>
+<div class="card">
+  <strong>有效性/局限（摘要）</strong>：本报告为条件情景算术的 M1 切片（3 行业 × 6 职业组；固定相对价格与固定工资；无成本最小化/劳动市场/财政/微观层）。
+  账平 ≠ 模型正确；未做外部验证；不可外推。消融通道：仅「替代」。
+</div>
+<h2>摘要（headline）</h2>
+<table id="headline">
+  <tr><th>指标</th><th>值</th></tr>
+  {% for k, v in headline.items() %}<tr><td>{{ k }}</td><td>{{ '%.6g'|format(v) }}</td></tr>{% endfor %}
+</table>
+<h2>季度序列（每行业展开）</h2>
+<table id="series">
+  <tr><th>quarter</th>{% for c in series_cols %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for row in series_rows %}<tr><td>{{ row.quarter }}</td>{% for v in row.values %}<td>{{ '%.6g'|format(v) }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+<script id="socsim-data" type="application/json">{{ payload_json | safe }}</script>
+</body>
+</html>

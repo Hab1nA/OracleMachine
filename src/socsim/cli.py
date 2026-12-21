@@ -70,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
         cfg_rec = {"hash": res.meta["config_hash"], "resolved_config": res.meta["resolved_config"]}
         (out / "resolved_config.json").write_text(
             json.dumps(cfg_rec, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+        from socsim.report.build import build_report
+        build_report(res, out)
         print(f"OK: run -> {out}  (config_hash={res.meta['config_hash'][:12]})")
         return 0
     print("sensitivity: M5 后实现", file=sys.stderr)
