@@ -1,0 +1,52 @@
+meta:
+  name: mini_slice
+  version: "0.1"
+  base_year: 2025
+  description: "M1 垂直切片迷你参数包（3 行业 × 6 职业组；数值为示意，非官方数据）"
+industries: [agri, manu, svc]
+occupations: [o1, o2, o3, o4, o5, o6]
+data:
+  employment:
+    - [2.0, 3.0, 5.0, 2.0, 88.0, 0.0]
+    - [5.0, 10.0, 8.0, 6.0, 60.0, 11.0]
+    - [4.0, 18.0, 15.0, 20.0, 5.0, 18.0]
+  wages:
+    - [0.9, 1.0, 0.8, 0.7, 0.6, 0.6]
+    - [1.2, 1.4, 1.0, 0.9, 0.8, 0.8]
+    - [1.5, 1.8, 1.2, 1.0, 0.9, 1.0]
+  exposure:
+    - [0.05, 0.15, 0.20, 0.10, 0.35, 0.20]
+    - [0.10, 0.30, 0.30, 0.20, 0.60, 0.40]
+    - [0.20, 0.50, 0.55, 0.40, 0.25, 0.50]
+  capital_C: [120.0, 260.0, 220.0]
+  demand:
+    NX_share: [0.04, 0.06, 0.03]
+    G_share: [0.20, 0.30, 0.50]
+params:
+  sigma:   {class: free, value: 1.0, low: 0.3, high: 3.0, dist: uniform, frequency: n/a, source: "文献区间（C 级）；Chirinko(2008) 0.4–0.6", source_grade: C, note: "E–N 束间替代弹性；不预设 >1"}
+  rho:     {class: free, value: 2.0, low: 0.3, high: 3.0, dist: uniform, frequency: n/a, source: "切片示意取 2（替代情形）；先验 [0.3,3]", source_grade: C}
+  sigma_L: {class: free, value: 2.0, low: 1.05, high: 6.0, dist: uniform, frequency: n/a, source: "束内跨职业 CES 弹性先验", source_grade: C}
+  kappa:   {class: free, value: 1.0, low: 0.3, high: 1.0, dist: uniform, frequency: n/a, source: "K^C–Z 替代弹性，域 (0,1]", source_grade: C}
+  nu:      {class: free, value: 0.0, low: 0.0, high: 0.03, dist: uniform, frequency: quarter, source: "新任务扩张（切片未启用）", source_grade: C}
+  kappa_comp: {class: free, value: 0.5, low: 0.0, high: 2.0, dist: uniform, frequency: n/a, source: "互补系数 κ_comp 先验", source_grade: C}
+  lambda_A: {class: free, value: 0.03, low: 0.0, high: 0.2, dist: uniform, frequency: quarter, source: "AI 投资调整速度（切片未启用）", source_grade: C}
+  lambda_C: {class: free, value: 0.015, low: 0.0, high: 0.1, dist: uniform, frequency: quarter, source: "常规投资调整速度（切片未启用）", source_grade: C}
+  kappa_p: {class: free, value: 0.2, low: 0.0, high: 1.0, dist: uniform, frequency: quarter, source: "价格粘性（切片未启用）", source_grade: C}
+  kappa_u: {class: free, value: 0.05, low: 0.0, high: 0.5, dist: uniform, frequency: quarter, source: "超额需求价格压力（切片未启用）", source_grade: C}
+  chi:     {class: free, value: 0.5, low: 0.0, high: 1.0, dist: uniform, frequency: n/a, source: "议价权重（切片未启用）", source_grade: C}
+  beta_u:  {class: free, value: 0.3, low: 0.0, high: 3.0, dist: uniform, frequency: n/a, source: "工资曲线斜率（切片未启用）", source_grade: C}
+  kappa_w_ratio: {class: free, value: 0.4, low: 0.05, high: 1.0, dist: uniform, frequency: n/a, source: "κ_dn/κ_up（切片未启用）", source_grade: C}
+  eps_w:   {class: free, value: 0.1, low: 0.0, high: 1.0, dist: uniform, frequency: n/a, source: "参与工资弹性（切片未启用）", source_grade: C}
+  eps_u:   {class: free, value: -0.05, low: -1.0, high: 0.0, dist: uniform, frequency: n/a, source: "参与失业弹性（切片未启用）", source_grade: C}
+  eps_ubi: {class: free, value: -0.02, low: -0.5, high: 0.0, dist: uniform, frequency: n/a, source: "参与 UBI 弹性（切片未启用）", source_grade: C}
+  theta_m: {class: free, value: 0.5, low: 0.1, high: 5.0, dist: uniform, frequency: n/a, source: "技能距离衰减（切片未启用）", source_grade: C}
+  m_0:     {class: free, value: 0.5, low: 0.05, high: 2.0, dist: uniform, frequency: n/a, source: "匹配尺度（切片未启用）", source_grade: C}
+  b_ub:    {class: free, value: 0.1, low: 0.0, high: 0.5, dist: uniform, frequency: n/a, source: "保留工资对 UB 增量系数（切片未启用）", source_grade: C}
+  delta_C: {class: fixed, value: 0.0147, low: 0.0147, high: 0.0147, dist: fixed, frequency: quarter, source: "δ_C≈6%/年 季度化", source_grade: C}
+  delta_A: {class: fixed, value: 0.0426, low: 0.0426, high: 0.0426, dist: fixed, frequency: quarter, source: "δ_A≈16%/年 季度化", source_grade: C}
+  r:       {class: fixed, value: 0.0074, low: 0.0074, high: 0.0074, dist: fixed, frequency: quarter, source: "实际利率≈3%/年 季度化", source_grade: C}
+  theta0:  {class: fixed, value: 1.0, low: 1.0, high: 1.0, dist: fixed, frequency: n/a, source: "基期能力指数（归一）", source_grade: C}
+  q_A0:    {class: fixed, value: 1.0, low: 1.0, high: 1.0, dist: fixed, frequency: n/a, source: "基期 AI 资本价格（归一）", source_grade: C}
+  ai_share_0: {class: fixed, value: 0.03, low: 0.03, high: 0.03, dist: fixed, frequency: n/a, source: "基期 AI 成本份额（示意 3%）", source_grade: C}
+  g_share: {class: fixed, value: 0.10, low: 0.10, high: 0.10, dist: fixed, frequency: n/a, source: "政府购买占潜在产出份额（示意）", source_grade: C}
+  theta_growth_annual: {class: fixed, value: 0.10, low: 0.10, high: 0.10, dist: fixed, frequency: year, source: "θ 年增率（切片默认路径；示意）", source_grade: C}
