@@ -638,37 +638,52 @@ def _bisect_one(state, ctx, t, controls0, ablation, baseline_ydisp, mode, instru
     else:
         lo, hi = 0.0, 1.0
     # 递增/递减方向：税收↑/cut↑（cut↑=少削）→ Def↑；income_tax/cons_add↑→Def↓
-    flo, _ = f(lo); fhi, _ = f(hi)
+    flo, res_lo = f(lo); fhi, res_hi = f(hi)
     increasing = fhi >= flo
     if abs(flo - target_ratio) < 1e-10:
-        return ctrl_with(lo), f(lo)[1]
+        return ctrl_with(lo), res_lo
     if abs(fhi - target_ratio) < 1e-10:
-        return ctrl_with(hi), f(hi)[1]
+        return ctrl_with(hi), res_hi
     if increasing:
         if target_ratio < flo:
             warnings.append(f"financing target unreachable at lower bound; clamp to {lo}")
-            return ctrl_with(lo), f(lo)[1]
+            return ctrl_with(lo), res_lo
         if target_ratio > fhi:
             warnings.append(f"financing target unreachable at upper bound; clamp to {hi}")
-            return ctrl_with(hi), f(hi)[1]
+            return ctrl_with(hi), res_hi
     else:
         if target_ratio > flo:
             warnings.append(f"financing target unreachable at lower bound; clamp to {lo}")
-            return ctrl_with(lo), f(lo)[1]
+            return ctrl_with(lo), res_lo
         if target_ratio < fhi:
             warnings.append(f"financing target unreachable at upper bound; clamp to {hi}")
-            return ctrl_with(hi), f(hi)[1]
-    for _ in range(30):
-        mid = 0.5 * (lo + hi)
-        fm, res = f(mid)
-        if abs(fm - target_ratio) < 1e-9:
-            return ctrl_with(mid), res
-        if (fm < target_ratio) == increasing:
-            lo = mid
+            return ctrl_with(hi), res_hi
+    # 割线/区间混合：融资映射近似单调平滑，通常 4-8 次迭代足够
+    x0, x1 = lo, hi
+    g0, g1 = flo - target_ratio, fhi - target_ratio
+    best = (abs(g0), lo, res_lo) if abs(g0) < abs(g1) else (abs(g1), hi, res_hi)
+    for _ in range(14):
+        if abs(g1 - g0) < 1e-15:
+            xm = 0.5 * (x0 + x1)
         else:
-            hi = mid
-    mid = 0.5 * (lo + hi)
-    return ctrl_with(mid), f(mid)[1]
+            xm = x1 - g1 * (x1 - x0) / (g1 - g0)
+        # 保持在内区间，避免割线跑出括号
+        margin = 1e-4 * (hi - lo)
+        xm = float(np.clip(xm, lo + margin, hi - margin))
+        fm, res_m = f(xm)
+        gm = fm - target_ratio
+        if abs(gm) < 1e-8:
+            return ctrl_with(xm), res_m
+        if abs(gm) < best[0]:
+            best = (abs(gm), xm, res_m)
+        # 更新括号
+        if (gm > 0) == (g1 > 0):
+            x1, g1 = xm, gm
+        else:
+            x0, g0 = xm, gm
+        if abs(hi - lo) < 1e-12:
+            break
+    return ctrl_with(best[1]), best[2]
 
 
 def run_meso(pack: Pack, scenario: Scenario, ablation: str | list[str] | set[str] | None = None,
@@ -719,13 +734,17 @@ def run_meso(pack: Pack, scenario: Scenario, ablation: str | list[str] | set[str
             elif mode == "cut":
                 controls, (ns, r_t, ch, diag) = _bisect_one(
                     cur, ctx, t, controls, ablation_set, by, "cut", "cut", target, warnings)
-            else:  # mixed: 交替各半
-                target_half = target
-                for _ in range(20):
-                    controls, (ns, r_t, ch, diag) = _bisect_one(
-                        cur, ctx, t, controls, ablation_set, by, "tax", "income_tax", target_half, warnings)
-                    cur_def = diag["def_ratio"]
+            else:  # mixed: 交替用两种工具各承担一半缺口
+                for _ in range(4):
+                    # 先看当前赤字距离目标；让 income_tax 走一半，consumption_tax 收尾
+                    ns0, r0, ch0, d0 = _quarter_eval(cur, ctx, t, controls, ablation_set, baseline_ydisp=by)
+                    cur_def = d0["def_ratio"]
                     if abs(cur_def - target) < 1e-8:
+                        break
+                    mid_target = cur_def - 0.5 * (cur_def - target)
+                    controls, (ns, r_t, ch, diag) = _bisect_one(
+                        cur, ctx, t, controls, ablation_set, by, "tax", "income_tax", mid_target, warnings)
+                    if abs(diag["def_ratio"] - target) < 1e-8:
                         break
                     controls, (ns, r_t, ch, diag) = _bisect_one(
                         cur, ctx, t, controls, ablation_set, by, "tax", "consumption_tax", target, warnings)
