@@ -1,7 +1,11 @@
 {
+  "note": "M2.7 pre-profit comparison: investment_profit_sensitivity=0, 1922 start, 200y, seed=42",
   "model": "socsim M2.7 without profit-investment channel (M2.7 pre-profit comparison)",
   "pack_version": "0.4",
-  "elapsed_sec": 186.0,
+  "config_hash": "bba368ed24d5b3c00df21d36a07334433575af11c6d02466139d6dc71fe7f6dd",
+  "seed": 42,
+  "years": 200,
+  "elapsed_sec": 162.1,
   "Y_initial": 343.3340701134397,
   "Y_final": 38572.08045117724,
   "labor_share_min": 0.5241046024629807,
@@ -58,9 +62,9 @@
     "resource_not_exhausted": {
       "pass": true,
       "value": {
-        "min": 0.8624175169093091,
-        "max": 1.0,
-        "last": 0.8624175169093091
+        "min": 0.8622998541717075,
+        "max": 0.9999666666666667,
+        "last": 0.8622998541717075
       },
       "criterion": "resource_ratio >= 0.10 (at least 10% stock remains)"
     },

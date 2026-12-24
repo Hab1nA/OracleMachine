@@ -249,19 +249,39 @@ def test_realism_household_debt_stock_closes_and_is_bounded():
 
 def test_realism_household_interest_not_double_counted():
     """P1 回归：上期利息须加回后再按新税率缩放，当前期只扣一次利息。"""
+    from dataclasses import replace
     pk, sc = _scenario(years=2)
     rb = pk.data.realism.model_copy(update={"household_debt_0_to_gdp": 0.3})
     pk2 = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb})})
     st, ctx = _initial_state_realism(pk2, sc)
     assert np.allclose(st.interest_h_d_prev, 0.0)
-    st2, rec, ch, diag = _quarter_eval_realism(st, ctx, 0)
+    st1, rec, ch, diag = _quarter_eval_realism(st, ctx, 0)
     expected = float(pk.params["r"].value) * st.household_debt * ctx["sigma_W"]
-    assert np.allclose(st2.interest_h_d_prev, expected)
+    assert np.allclose(st1.interest_h_d_prev, expected)
     assert all(c.ok for c in ch)
     # 第二期预算的上期利息加回项恰好等于上期已扣利息
-    assert st2.interest_h_d_prev.sum() == pytest.approx(
+    assert st1.interest_h_d_prev.sum() == pytest.approx(
         float(pk.params["r"].value) * st.household_debt)
+    # 真正回归 Step 3 的加回逻辑：把 st1 的上期利息清零（等价于双重扣息），第二期
+    # 消费预算应更低（Step 3 的加回项确实被使用），其余状态相同。
+    st1_zero = replace(st1, interest_h_d_prev=np.zeros_like(st1.interest_h_d_prev))
+    st2a, rec2a, ch2a, _ = _quarter_eval_realism(st1, ctx, 1)
+    st2b, rec2b, ch2b, _ = _quarter_eval_realism(st1_zero, ctx, 1)
+    assert all(c.ok for c in ch2a) and all(c.ok for c in ch2b)
+    assert float(rec2a["C_m_total"][0]) > float(rec2b["C_m_total"][0]) + 1e-6
 
+
+def test_pack_realism_labor_share_target_schema_bounds():
+    """P3：labor_share_target 先验边界 [0.48, 0.65] 由 pydantic 强制（model_copy 不校验）。"""
+    from pydantic import ValidationError
+    pk, _ = _scenario()
+    rb = pk.data.realism
+    base = rb.model_dump()
+    for bad in (0.479, 0.66):
+        with pytest.raises(ValidationError):
+            type(rb).model_validate({**base, "labor_share_target": bad})
+    for good in (0.48, 0.65):
+        assert type(rb).model_validate({**base, "labor_share_target": good}).labor_share_target == good
 
 def test_realism_household_assets_accumulate_and_close():
     """M2.8：债务还清后正储蓄不再消失，而是积累为家庭金融资产；F=A−D 闭合。"""
