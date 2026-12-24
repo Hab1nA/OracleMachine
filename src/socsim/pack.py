@@ -168,7 +168,7 @@ def validate_scenario(scenario: Scenario, pack: Pack, engine: str = "slice") -> 
                     "tech.complementarity", "tech.exposure", "tech.new_tasks",
                     "policy.robot_tax"):
                 errs.append(
-                    f"{where}.cards[{k}] type={ctype} 未被 M2.5/M2.6 现实主义层接线"
+                    f"{where}.cards[{k}] type={ctype} 未被 M2.5–M2.7 现实主义层接线"
                     "（1922 包无 AI/机器人/任务束冲击语义）；请使用 M2 引擎（非 realism pack）或移除该卡")
             if engine == "meso":
                 if ctype == "policy.income_tax" and t_w_max * float(c.multiplier) > 1.0 + 1e-9:

@@ -1,0 +1,83 @@
+{
+  "model": "socsim M2.7 without profit-investment channel (M2.7 pre-profit comparison)",
+  "pack_version": "0.4",
+  "elapsed_sec": 186.0,
+  "Y_initial": 343.3340701134397,
+  "Y_final": 38572.08045117724,
+  "labor_share_min": 0.5241046024629807,
+  "labor_share_max": 0.5941098351890842,
+  "unemployment_max": 0.08572295676966327,
+  "household_debt_ratio_max": 0.5937709244351833,
+  "gates_all_pass": true,
+  "plausibility": {
+    "unemployment_bounded": {
+      "pass": true,
+      "value": {
+        "min": 0.04318989618412672,
+        "max": 0.08572295676966327,
+        "last": 0.052069174143383856
+      },
+      "criterion": "0 <= u <= 0.25"
+    },
+    "labor_share_bounded": {
+      "pass": true,
+      "value": {
+        "min": 0.5241046024629807,
+        "max": 0.5941098351890842,
+        "last": 0.5910078678011171
+      },
+      "criterion": "0.35 <= labor_share <= 0.75"
+    },
+    "fiscal_deficit_bounded": {
+      "pass": true,
+      "value": {
+        "min": -0.011129858412473019,
+        "max": 0.002444138231522881,
+        "last": 0.0011617405689749625
+      },
+      "criterion": "|deficit/GDP| <= 0.15"
+    },
+    "debt_ratio_bounded": {
+      "pass": true,
+      "value": {
+        "min": -0.20510346435331772,
+        "max": 0.20607488644076513,
+        "last": -0.1811686352690999
+      },
+      "criterion": "|debt/GDP| <= 1.5"
+    },
+    "household_debt_bounded": {
+      "pass": true,
+      "value": {
+        "min": 0.0,
+        "max": 0.5937709244351833,
+        "last": 0.0
+      },
+      "criterion": "0 <= household_debt/GDP <= 1.5"
+    },
+    "resource_not_exhausted": {
+      "pass": true,
+      "value": {
+        "min": 0.8624175169093091,
+        "max": 1.0,
+        "last": 0.8624175169093091
+      },
+      "criterion": "resource_ratio >= 0.10 (at least 10% stock remains)"
+    },
+    "output_positive": {
+      "pass": true,
+      "value": {
+        "min": 343.3340701134397,
+        "max": 38578.86099843502,
+        "last": 38572.08045117724
+      },
+      "criterion": "Y_total > 0"
+    },
+    "long_run_growth_bounded": {
+      "pass": true,
+      "value": 0.024010246504048816,
+      "criterion": "-5%/yr <= real GDP growth <= 8%/yr"
+    },
+    "all_pass": true
+  }
+}

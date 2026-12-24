@@ -49,7 +49,7 @@
 - **M2 基期闭合**：运行 `run_meso` 时在 pack 之外用内部直接税标化倍率与有效储蓄率使 `Def0=0` 且 LES 消费=C0；不修改本包原始锚点记录。
 - **NEP 环境**：1922 年是 NEP 初期（1921 起），私营小企业与国家控制重工业/银行/外贸并存；本包 `ownership` 与 `g_share` 用粗占比近似，不显式建模政策工具（可用 M2 政策卡做情景）。
 
-## 4. 派生量一览（v0.3；`uv run python scripts/build_ussr_pack.py` 输出）
+## 4. 派生量一览（v0.4；`uv run python scripts/build_ussr_pack.py` 输出）
 
 | 量 | 值 |
 |---|---|
@@ -93,5 +93,5 @@ M2.5/M2.6 的家庭 LES 允许单季消费超过可支配收入（`household_cre
 
 - `PackRealism.household_debt_0_to_gdp`（默认 0.0）、`household_debt_limit_ratio`（USSR 0.60×年化可支配收入=4·Ydisp）；
 - 状态 `household_debt`；负储蓄增加债务、正储蓄先偿还；`D_next=max(0,D−ΣS_h)`；利息 `r·D` 按收入份额分摊、支付给国家银行/政府并计入 `S_gov`（保持 I5/I7 闭合）；I5 增加债务流量检查、I12 债务非负、`plausibility_gates` 增加 `household_debt_bounded`（0≤D/GDP≤1.5）；
-- 启用利润—投资渠道 `investment_profit_sensitivity=0.8`、`profit_share_target=0.42`（Kalecki/Goodwin，C 级一般先验）：抵消低目标集合路径被家庭债务小扰动推入的高失业/高债务病态均衡；基准轨迹变化约 1%，集合 8/8 恢复通过；
-- 200 年结果：家庭债务 1929–1930 年峰值约 219 亿元（0.50×季度 GDP），1934 年偿还至 0；实际产出 343.3→约 3.77 万亿元/季，劳动份额约 52.4–59.6%，门禁 8/8 通过。详见 `docs/m27_household_debt.md`。
+- 启用利润—投资渠道 `investment_profit_sensitivity=0.8`、`profit_share_target=0.42`（Kalecki/Goodwin，C 级一般先验）：抵消低目标集合路径被家庭债务小扰动推入的高失业/高债务病态均衡；基准 200 年产出变化约 −1.4%（38,572→38,044），集合 8/8 恢复通过；
+- 200 年结果：家庭债务 1929Q3 金额峰值 224.8 亿元（占当季 GDP 50.3%，比率峰值 51.3% 在 1928Q4），1934Q3 归零；实际产出 343.3→约 3.80 万亿元/季，劳动份额约 52.4–59.7%，门禁 8/8 通过。详见 `docs/m27_household_debt.md`。

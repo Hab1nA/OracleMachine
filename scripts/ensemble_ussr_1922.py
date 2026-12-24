@@ -1,12 +1,18 @@
-"""1922 年 M2.5 的种子化集合推演（60 年 × 8 路径）：周期/不确定性与参数稳健性。
+"""1922 年 M2.7 的种子化集合推演（默认 60 年 × 8 路径）：周期/不确定性与参数稳健性。
 
 - 只使用 1922 年起点 + 一般先验；不读取任何 1922 年后历史数据。
 - 每条路径随机抽样关键 C 级先验（TFP、劳动份额目标、迁移摩擦、资源存量），
   并开启温和的 AR(1) TFP / 投资信心冲击。
 - 输出 runs/ussr_1922_ensemble/summary.json：各路径统计、分布带、门禁通过率与回撤。
+
+可用参数（用于可复核的扩展集合，例如 32 种子/宽范围）：
+  --seeds 42-73 --years 60 --jobs 16 --out-dir runs/ussr_1922_ensemble_32
+  --seeds 100-131 --target-range 0.48,0.65 --feedback-range 0.5,1.0 \
+    --migration-range 0.05,0.14 --tfp-range 0.014,0.026 --resource-range 10000,50000
 """
 from __future__ import annotations
 from pathlib import Path
+import argparse
 import json
 import time
 import numpy as np
@@ -18,6 +24,13 @@ from socsim.realism import (_initial_state_realism, _quarter_eval_realism,
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "runs" / "ussr_1922_ensemble"
+DEFAULT_RANGES = {
+    "labor_share_target": (0.50, 0.58),
+    "tfp_growth_initial_annual": (0.016, 0.024),
+    "migration_search_rate": (0.06, 0.12),
+    "wage_share_feedback": (0.6, 1.0),
+    "resource_stock_quarters": (15000.0, 45000.0),
+}
 
 
 def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
@@ -29,7 +42,6 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
     validate_scenario(sc, pk, engine="meso")
     st, ctx = _initial_state_realism(pk, sc)
     rows = []
-    peaks = []
     peak = None
     max_dd = 0.0
     for t in range(ctx["T"]):
@@ -77,35 +89,83 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
     }
 
 
-def main() -> None:
+def _sample_rb(base_rb, seed: int, ranges: dict, years: int):
+    rng = np.random.default_rng(seed * 7919 + 12345)
+    upd = {
+        "tfp_shock_sigma_annual": 0.02,
+        "tfp_shock_persistence": 0.80,
+        "investment_shock_sigma_annual": 0.04,
+        "investment_shock_persistence": 0.65,
+    }
+    for k, (lo, hi) in ranges.items():
+        upd[k] = float(rng.uniform(lo, hi))
+    return base_rb.model_copy(update=upd)
+
+
+def _run_seed(job):
+    seed, years, ranges = job
     base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
-    base_rb = base.data.realism
-    seeds = [42, 43, 44, 45, 46, 47, 48, 49]
-    results = []
+    rb = _sample_rb(base.data.realism, seed, ranges, years)
+    r = run_path(base, rb, seed, years=years)
+    r["sampled_params"] = {
+        "labor_share_target": rb.labor_share_target,
+        "tfp_growth_initial_annual": rb.tfp_growth_initial_annual,
+        "migration_search_rate": rb.migration_search_rate,
+        "wage_share_feedback": rb.wage_share_feedback,
+        "resource_stock_quarters": rb.resource_stock_quarters,
+    }
+    return r
+
+
+def _parse_seeds(text: str) -> list[int]:
+    out: list[int] = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-", 1)
+            out.extend(range(int(a), int(b) + 1))
+        else:
+            out.append(int(part))
+    return out
+
+
+def _parse_range(text: str) -> tuple[float, float]:
+    a, b = text.split(",", 1)
+    return float(a), float(b)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seeds", default="42-49", help="如 42-49 或 42,43,45")
+    ap.add_argument("--years", type=int, default=60)
+    ap.add_argument("--jobs", type=int, default=1, help="并行进程数（默认 1 串行）")
+    ap.add_argument("--out-dir", default="runs/ussr_1922_ensemble")
+    ap.add_argument("--target-range", default="0.50,0.58")
+    ap.add_argument("--tfp-range", default="0.016,0.024")
+    ap.add_argument("--migration-range", default="0.06,0.12")
+    ap.add_argument("--feedback-range", default="0.6,1.0")
+    ap.add_argument("--resource-range", default="15000,45000")
+    args = ap.parse_args()
+    seeds = _parse_seeds(args.seeds)
+    ranges = dict(DEFAULT_RANGES)
+    ranges["labor_share_target"] = _parse_range(args.target_range)
+    ranges["tfp_growth_initial_annual"] = _parse_range(args.tfp_range)
+    ranges["migration_search_rate"] = _parse_range(args.migration_range)
+    ranges["wage_share_feedback"] = _parse_range(args.feedback_range)
+    ranges["resource_stock_quarters"] = _parse_range(args.resource_range)
     t0 = time.time()
-    for k, seed in enumerate(seeds):
-        rng = np.random.default_rng(seed * 7919 + 12345)
-        rb = base_rb.model_copy(update={
-            "tfp_shock_sigma_annual": 0.02,
-            "tfp_shock_persistence": 0.80,
-            "investment_shock_sigma_annual": 0.04,
-            "investment_shock_persistence": 0.65,
-            "labor_share_target": float(rng.uniform(0.50, 0.58)),
-            "tfp_growth_initial_annual": float(rng.uniform(0.016, 0.024)),
-            "migration_search_rate": float(rng.uniform(0.06, 0.12)),
-            "wage_share_feedback": float(rng.uniform(0.6, 1.0)),
-            "resource_stock_quarters": float(rng.uniform(15000.0, 45000.0)),
-        })
-        r = run_path(base, rb, seed, years=60)
-        r["sampled_params"] = {
-            "labor_share_target": rb.labor_share_target,
-            "tfp_growth_initial_annual": rb.tfp_growth_initial_annual,
-            "migration_search_rate": rb.migration_search_rate,
-            "wage_share_feedback": rb.wage_share_feedback,
-            "resource_stock_quarters": rb.resource_stock_quarters,
-        }
-        results.append(r)
-        print(k + 1, "/", len(seeds), seed, r["annual_growth"], r["unemployment_max"],
+    jobs = [(s, args.years, ranges) for s in seeds]
+    if args.jobs and args.jobs > 1:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=int(args.jobs)) as ex:
+            results = list(ex.map(_run_seed, jobs))
+    else:
+        results = [_run_seed(j) for j in jobs]
+    results.sort(key=lambda r: r["seed"])
+    for k, r in enumerate(results):
+        print(k + 1, "/", len(results), r["seed"], r["annual_growth"], r["unemployment_max"],
               r["gates_all_pass"], flush=True)
 
     def dist(key):
@@ -115,8 +175,9 @@ def main() -> None:
                 "max": float(vals.max())}
 
     summary = {
-        "note": ("60-year seeded ensemble (8 paths); 1922 start + general priors only; "
+        "note": (f"{args.years}-year seeded ensemble ({len(results)} paths); 1922 start + general priors only; "
                  "not fitted to post-1922 history and not a statistical confidence interval"),
+        "seeds": seeds, "years": args.years, "ranges": {k: list(v) for k, v in ranges.items()},
         "elapsed_sec": round(time.time() - t0, 1),
         "paths": results,
         "distribution": {
@@ -126,9 +187,12 @@ def main() -> None:
         },
         "gates_pass_rate": float(np.mean([r["gates_all_pass"] for r in results])),
     }
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),
-                                      encoding="utf-8")
+    out_dir = Path(args.out_dir)
+    if not out_dir.is_absolute():
+        out_dir = ROOT / out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),
+                                          encoding="utf-8")
     print(json.dumps(summary["distribution"], ensure_ascii=False, indent=2))
     print("gate pass rate", summary["gates_pass_rate"])
     if summary["gates_pass_rate"] < 1.0:

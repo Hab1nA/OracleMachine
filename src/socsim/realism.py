@@ -1,12 +1,16 @@
-"""M2.5 中观现实主义层（可选，由 pack.data.realism 启用）。
+"""M2.5–M2.7 中观现实主义层（可选，由 pack.data.realism 启用）。
 
 在 M2 网格内核之上加入：
 - 二元经济：正式部门网格 + 小农家庭部门（土地约束、自给消费/市场销售、劳动力迁移）；
-- 工资—生产率—分配冲突：工资随劳动生产率趋势、正式失业 gap、劳动份额偏离调整；
+- 工资—生产率—分配冲突：工资随劳动生产率趋势、正式失业 gap、劳动份额目标（M2.6 按基期
+  份额对齐，避免被稀释）、城市化/产业后备军内生目标；
 - 劳动市场：正式/小农部门流量、失业与吸收、匹配与技能距离；
-- 投资：基于实际/预期产出与容量上限的资本存量调整，切断“需求反推 K*”的自激回路；
+- 需求结构（M2.6）：Engel 一致的 LES 边际预算份额、政府支出构成先验（不再等于增加值份额）；
+- 投资：基于平滑预期产出与容量上限的资本存量调整；M2.7 启用利润—投资（Kalecki/Goodwin）渠道；
+- 家庭资产负债表（M2.7）：家庭债务存量、利息、偿还与信贷上限；
 - 财政：逆周期政府购买 + 债务/GDP 反馈 + 支出上限；
-- 技术/人口/资源：TFP/技术能力/人口增长递减路径，资源存量与稀缺约束。
+- 技术/人口/资源：TFP/技术能力/人口增长递减路径，资源存量与稀缺约束；
+- 合理性门禁 `plausibility_gates`（空/缺键/NaN 严格判失败）。
 
 所有参数均为 C 级一般社会科学先验/历史锚点；不读取任何 1922 年后的历史观测。
 """
@@ -60,6 +64,7 @@ class RealismState:
     deficit_ratio_prev: float
     t_w_eff_prev: np.ndarray
     household_debt: float    # 家庭部门未偿债务（亿元，实际量）
+    interest_h_d_prev: np.ndarray  # 上期已扣除的家庭债务利息（分位，用于避免重复扣息）
 
 
 def _annual_growth_path(start_annual: float, floor_annual: float, decay_years: float, T: int) -> np.ndarray:
@@ -320,6 +325,7 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         Y_expect=Y0_f.copy(), Y_total_prev_val=Y_total_prev_val, R_stock=R0, tau_c_prev=tau_c0.copy(),
         sep_backlog=np.zeros_like(grid.L0), fiscal_mult_prev=fiscal_mult0,
         deficit_ratio_prev=0.0, t_w_eff_prev=t_w_base.copy(), household_debt=D_h0,
+        interest_h_d_prev=np.zeros_like(sigma_W),
     )
     ctx = dict(
         grid=grid, base=base, p=p, d=d, ni=ni, no=no, T=T, start=scenario.horizon.start_year,
@@ -446,10 +452,13 @@ def _checks_realism(q: dict) -> list[Check]:
     checks.append(Check("I12", b))
     # I13: 劳动时间/工资
     checks.append(Check("I13", rel_residual(q["H"], 13.0 * q["h_base"] * q["phi"] * q["E_f"])))
-    # I14: 消费价格楔子/税收/转移/资源（M2.5 固定相对价格，CPI=Σω(1+τ_c) 可 ≠1）
+    # I14: 消费价格楔子/税收/转移/资源
+    # 固定相对价格 p≡1 是 M2.5–M2.7 的显式假设；在 p=1 下 CPI 独立地等于
+    # Σω + ω·τ_c（若未来引入相对价格 p≠1，这里会失败并提醒同步更新 CPI 口径）。
+    cpi_fixed_p = float(np.sum(q["omega_CPI"])) + float(np.dot(q["omega_CPI"], q["tau_c"]))
     r14 = max(
-        rel_residual(q["CPI"],
-                      float(np.sum(q["omega_CPI"] * (1.0 + q["tau_c"]) * q["p"]))),
+        float(np.max(np.abs(q["p"] - 1.0))),
+        rel_residual(q["CPI"], cpi_fixed_p),
         # pack YAML 舍入误差与 schema 的 sum=1±1e-6 容差对齐
         float(max(0.0, abs(float(np.sum(q["omega_CPI"])) - 1.0) - 1e-6)),
         float(max(0.0, -q["CPI"])),
@@ -595,9 +604,12 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     t_w_eff = np.clip(ctx["t_w_base"] * fiscal_mult, 0.0, 1.0)
     den_tax = np.maximum(1.0 - state.t_w_eff_prev, 1e-6)
     # M2.7：家庭债务存量利息（按收入份额分摊），并计入当期消费预算与债务上限。
+    # state.Ydisp_prev 已扣除上期利息（见 Step 10），先加回上期利息再按新税率缩放，
+    # 然后只扣当期利息，避免债务存续期重复扣息。
     debt_interest_h = float(p["r"]) * max(state.household_debt, 0.0)
     debt_interest_d = debt_interest_h * ctx["sigma_W"]
-    yd_for_les = np.maximum(0.0, state.Ydisp_prev * (1.0 - t_w_eff) / den_tax - debt_interest_d)
+    yd_gross_prev = state.Ydisp_prev + state.interest_h_d_prev
+    yd_for_les = np.maximum(0.0, yd_gross_prev * (1.0 - t_w_eff) / den_tax - debt_interest_d)
     C_d = _les_demand(yd_for_les, state.p, tau_c_t, ctx["gamma"], ctx["beta"], ctx["s_d"])
     # 家庭借贷上限：(1) 单季消费 ≤ (1+credit_limit)·可支配收入；
     # (2) 债务存量 ≤ debt_limit_ratio·4·可支配收入（年化 4 季），余额决定可用净借贷。
@@ -987,6 +999,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         sep_backlog=sep_backlog_next,
         fiscal_mult_prev=fiscal_mult, deficit_ratio_prev=Def / max(Y_total_val, 1e-12),
         t_w_eff_prev=t_w_eff, household_debt=debt_next,
+        interest_h_d_prev=interest_h_d,
     )
     rec = {
         "Y": Y_f, "Yact": Yact_f, "Yd": Yd_f, "u": u_cap, "xi": xi_f, "ED": ED_f,
@@ -1075,7 +1088,7 @@ def plausibility_gates(rows: list[dict]) -> dict:
         bool(d) and max(abs(x) for x in d) <= 0.15, "|deficit/GDP| <= 0.15")
     add("debt_ratio_bounded", by,
         bool(by) and max(abs(x) for x in by) <= 1.5, "|debt/GDP| <= 1.5")
-    add("household_debt_bounded", hd, (not hd) or _in(hd, 0.0, 1.5),
+    add("household_debt_bounded", hd, _in(hd, 0.0, 1.5),
         "0 <= household_debt/GDP <= 1.5")
     add("resource_not_exhausted", R, _in(R, 0.10, 1.0000001),
         "resource_ratio >= 0.10 (at least 10% stock remains)")

@@ -59,6 +59,7 @@ def test_realism_short_run_is_plausible_and_deterministic():
             "labor_share": float(r1.series["labor_share"][i, 0]),
             "deficit_to_gdp": float(r1.series["deficit_to_gdp"][i, 0]),
             "debt_to_gdp": float(r1.series.get("debt_to_gdp", r1.series["deficit_to_gdp"])[i, 0]),
+            "household_debt_to_gdp": float(r1.series["household_debt_to_gdp"][i, 0]),
             "resource_ratio": float(r1.series["R_ratio"][i, 0]),
         })
     gates = plausibility_gates(rows)
@@ -198,10 +199,10 @@ def test_plausibility_gates_fail_on_empty_missing_or_nonfinite():
     good = [
         {"year": 1922, "Y_total": 100.0, "unemployment_rate": 0.05,
          "labor_share": 0.50, "deficit_to_gdp": 0.0, "debt_to_gdp": 0.2,
-         "resource_ratio": 0.9},
+         "household_debt_to_gdp": 0.1, "resource_ratio": 0.9},
         {"year": 1923, "Y_total": 102.0, "unemployment_rate": 0.05,
          "labor_share": 0.50, "deficit_to_gdp": 0.0, "debt_to_gdp": 0.2,
-         "resource_ratio": 0.9},
+         "household_debt_to_gdp": 0.1, "resource_ratio": 0.9},
     ]
     assert plausibility_gates(good)["all_pass"] is True
     # 空行 / 缺键 / NaN 都不能被当成“通过”
@@ -213,6 +214,15 @@ def test_plausibility_gates_fail_on_empty_missing_or_nonfinite():
     bad_missing = [dict(r) for r in good]
     del bad_missing[1]["labor_share"]
     assert plausibility_gates(bad_missing)["all_pass"] is False
+    # 家庭债务门禁也不能被缺键 / NaN / Inf 绕过
+    for key in ("household_debt_to_gdp",):
+        missing_hd = [dict(r) for r in good]
+        del missing_hd[0][key]
+        assert plausibility_gates(missing_hd)["all_pass"] is False
+        for bad in (float("nan"), float("inf")):
+            bad_hd = [dict(r) for r in good]
+            bad_hd[0][key] = bad
+            assert plausibility_gates(bad_hd)["all_pass"] is False
 
 
 def test_realism_household_debt_stock_closes_and_is_bounded():
@@ -235,3 +245,19 @@ def test_realism_household_debt_stock_closes_and_is_bounded():
     r2 = run_realistic(pk2, _scenario(years=2)[1])
     assert all(c.ok for _q, ch in r2.checks for c in ch)
     assert np.all(r2.series["household_debt"] >= -1e-9)
+
+
+def test_realism_household_interest_not_double_counted():
+    """P1 回归：上期利息须加回后再按新税率缩放，当前期只扣一次利息。"""
+    pk, sc = _scenario(years=2)
+    rb = pk.data.realism.model_copy(update={"household_debt_0_to_gdp": 0.3})
+    pk2 = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb})})
+    st, ctx = _initial_state_realism(pk2, sc)
+    assert np.allclose(st.interest_h_d_prev, 0.0)
+    st2, rec, ch, diag = _quarter_eval_realism(st, ctx, 0)
+    expected = float(pk.params["r"].value) * st.household_debt * ctx["sigma_W"]
+    assert np.allclose(st2.interest_h_d_prev, expected)
+    assert all(c.ok for c in ch)
+    # 第二期预算的上期利息加回项恰好等于上期已扣利息
+    assert st2.interest_h_d_prev.sum() == pytest.approx(
+        float(pk.params["r"].value) * st.household_debt)

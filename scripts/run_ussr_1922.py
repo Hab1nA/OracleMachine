@@ -1,4 +1,4 @@
-"""独立推演 1922 年苏联建国环境（M2.5 现实主义层）：不含任何后续历史事件/政策卡，最长 200 年。
+"""独立推演 1922 年苏联建国环境（M2.7 现实主义层）：不含任何后续历史事件/政策卡，最长 200 年。
 
 停止条件（满足任一即停）：
 1. 模型内部崩溃：InvariantViolation（会计/供需/边界不变量失败）；
@@ -33,11 +33,22 @@ def main() -> None:
     pk = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
     validate_pack(pk)
     scenario = Scenario(
-        name="ussr_1922 independent long run (M2.6 realism)", pack=pk.meta.name, seed=42,
+        name="ussr_1922 independent long run (M2.7 realism)", pack=pk.meta.name, seed=42,
         horizon=Horizon(start_year=1922, years=args.max_years), cards=[])
     validate_scenario(scenario, pk, engine="meso")
     state, ctx = _initial_state_realism(pk, scenario)
     T = ctx["T"]
+    E0 = float(state.L.sum())
+    initial_state = {
+        "Y_total": float(ctx["total_Y0"]), "E_formal": E0,
+        "P_peasant": float(state.P), "U": float(state.U), "NLF": float(state.NLF),
+        "Pop": float(state.Pop),
+        "unemployment_rate": float(state.U / max(E0 + state.U, 1e-12)),
+        "labor_share": float(ctx["base_labor_share"]),
+        "debt_to_gdp": float(state.B / max(ctx["total_Y0"], 1e-12)),
+        "household_debt": float(state.household_debt),
+        "resource_ratio": 1.0,
+    }
     OUT.mkdir(parents=True, exist_ok=True)
     progress_path = OUT / "progress.log"
     progress_path.write_text("", encoding="utf-8")
@@ -151,7 +162,8 @@ def main() -> None:
         "initial_year": 1922, "max_years": args.max_years,
         "stop_reason": stop_reason, "stop_year": stop_year, "stop_quarter": stop_quarter,
         "quarters_run": len(rows), "elapsed_sec": round(time.time() - t0, 1),
-        "initial": rows[0] if rows else None,
+        "initial_state": initial_state,
+        "first_quarter_end": rows[0] if rows else None,
         "final": rows[-1] if rows else None,
         "plausibility_gates": gates,
         "stats": {

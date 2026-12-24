@@ -174,7 +174,7 @@ class PackRealism(BaseModel):
     max_unemployment_hiring_rate: float = Field(default=1.0, gt=0.02, le=1.0)
     # 工资—生产率—分配冲突（formal_wage_share_0 为建包期锚点，不参与运行时方程）
     formal_wage_share_0: float = Field(default=0.50, ge=0.05, le=0.95)
-    labor_share_target: float = Field(default=0.55, ge=0.35, le=0.75)
+    labor_share_target: float = Field(default=0.55, ge=0.48, le=0.65)
     # 内生分配目标：工业化/城市化提升劳动者议价力（刘易斯转折），失业上升则压低
     # （马克思“产业后备军”）；默认 0 保持纯外生目标基线。
     share_target_urban_gain: float = Field(default=0.0, ge=0.0, le=0.2)
@@ -527,7 +527,7 @@ Card = Annotated[
 class Horizon(BaseModel):
     model_config = ConfigDict(extra="forbid")
     start_year: int
-    years: int = Field(ge=1, le=200)  # 200 年仅用于长程历史独立推演（M2.5/M2.6）
+    years: int = Field(ge=1, le=200)  # 200 年仅用于长程历史独立推演（M2.5–M2.7）
 
 
 class Counterfactual(BaseModel):
