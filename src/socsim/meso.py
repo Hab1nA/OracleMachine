@@ -478,7 +478,16 @@ def _quarter_eval(state: MesoState, ctx: dict, t: int, controls: dict,
     else:
         m = min(float(p["m_0"]) * (Pool ** float(p["alpha_m"])) * (V_tot ** (1.0 - float(p["alpha_m"]))),
                 V_tot, Pool) if V_tot > 1e-12 and Pool > 1e-12 else 0.0
-    if m > 0 and V_tot > 0:
+    # 只有来自 U / NLF 的雇佣才是净新增就业；在职搜索（κ^s_E·E）是 E→E 流动，
+    # 不增加总就业（避免 E 超过劳动力/人口）。同时受 0.99*Pop_next 劳动力上限约束。
+    e_on = float(p["kappa_s_E"]) * E_tot
+    i_pool = max(Pool - state.U - e_on, 0.0)
+    new_hire_pool = state.U + i_pool
+    m_new = m * (new_hire_pool / Pool) if Pool > 1e-12 else 0.0
+    S_tot = float(S.sum())
+    max_new_hire = max(0.0, 0.99 * Pop_next - (E_tot - S_tot))
+    m_new = min(m_new, max_new_hire)
+    if m_new > 0 and V_tot > 0:
         if "matching" in ablation:
             dest_w = V.copy()
         else:
@@ -490,7 +499,7 @@ def _quarter_eval(state: MesoState, ctx: dict, t: int, controls: dict,
             for o in range(no):
                 occ_factor[o] = float(np.sum(src_share * np.exp(-dist[:, o] / theta_m)))
             dest_w = V * occ_factor[None, :]
-        H_hire = _waterfill(m, V, dest_w)
+        H_hire = _waterfill(m_new, V, dest_w)
     else:
         H_hire = np.zeros_like(state.L)
     L_next = np.maximum(state.L - S + H_hire, 0.0)

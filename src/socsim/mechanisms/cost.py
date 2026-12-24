@@ -24,6 +24,56 @@ def _industry_eval(grid: Grid, base: CalibratedBase, p: dict[str, float],
     return ev["Y_act"]
 
 
+def _ces_grad(x: np.ndarray, w: np.ndarray, eta: float, c: float) -> np.ndarray:
+    """归一化 CES 对输入的梯度 dC/dx_j（处理 eta→1 与零值边界）。"""
+    x = np.asarray(x, float); w = np.asarray(w, float)
+    xs = np.maximum(x, 1e-300); cs = max(float(c), 1e-300)
+    if abs(eta - 1.0) < 1e-12:
+        return c * w / xs
+    r = (eta - 1.0) / eta
+    return w * np.power(xs / cs, r - 1.0)
+
+
+def _eval_grad_industry(grid: Grid, base: CalibratedBase, p: dict[str, float],
+                        L_trial: np.ndarray, KC: np.ndarray, KA: np.ndarray,
+                        theta: float, ad_prev: np.ndarray, alpha: np.ndarray,
+                        t: int, phi: float, x: np.ndarray | None,
+                        g_i: np.ndarray | None, i: int):
+    """返回 (Y_act_i, dY/dL_i (no,), dY/dKC_i, dY/dKA_i)，解析链式梯度。"""
+    ev = evaluate_meso(grid, base, p, L_trial, KC, KA, theta, ad_prev, alpha,
+                       t=t, phi=phi, x=x, g_i=g_i, sw=SwitchState())
+    y = float(ev["Y_act"][i])
+    L0 = grid.L0; x0 = grid.x
+    x_i = x0[i] if x is None else np.asarray(x, float)[i]
+    L_i = np.asarray(L_trial, float)[i]
+    safe_L0 = np.where(grid.mask[i], L0[i], 1.0)
+    base_ratio = np.where(grid.mask[i], L_i / safe_L0, 0.0)
+    e_ratio = np.where(grid.mask[i], (x_i / x0[i]) * (phi * base_ratio), 0.0)
+    n_ratio = np.where(grid.mask[i], ((1.0 - x_i) / (1.0 - x0[i])) * (phi * base_ratio), 0.0)
+    u_LE = float(ev["u_L_E"][i]); u_LN = float(ev["u_L_N"][i]); u_ai = float(ev["u_ai"][i])
+    u_E = float(ev["u_E"][i]); u_Z = float(ev["u_Z"][i]); u_KC = float(ev["u_KC"][i])
+    u_F = float(ev["u_F"][i]); A = float(ev["A"][i]); Y0i = float(base.Y0[i])
+    alpha_i = float(np.asarray(alpha, float)[i])
+    d_uLE = _ces_grad(e_ratio, base.s_E[i], float(p["sigma_L"]), u_LE)
+    d_uLN = _ces_grad(n_ratio, base.s_N[i], float(p["sigma_L"]), u_LN)
+    d_uE = _ces_grad(np.array([u_LE, u_ai]), np.array([1.0 - base.omega[i], base.omega[i]]),
+                     float(p["rho"]), u_E)
+    d_uZ = _ces_grad(np.array([u_E, u_LN]), np.array([alpha_i, 1.0 - alpha_i]),
+                     float(p["sigma"]), u_Z)
+    d_uF = _ces_grad(np.array([u_KC, u_Z]), np.array([base.psi[i], 1.0 - base.psi[i]]),
+                     float(p["kappa"]), u_F)
+    pref = Y0i * A * d_uF[1]
+    dY_dLE = pref * d_uZ[0] * d_uE[0]
+    dY_dLN = pref * d_uZ[1]
+    dL = np.zeros(len(grid.occupations), dtype=float)
+    active = grid.mask[i]
+    dL[active] = (dY_dLE * d_uLE[active] * (x_i[active] / x0[i][active]) * phi / safe_L0[active]
+                  + dY_dLN * d_uLN[active] * ((1.0 - x_i[active]) / (1.0 - x0[i][active])) * phi / safe_L0[active])
+    dKC = Y0i * A * d_uF[0] / max(float(base.KC0[i]), 1e-300)
+    dKA = pref * d_uZ[0] * d_uE[1] * theta / max(float(base.theta0 * base.KA0[i]), 1e-300)
+    return y, dL, float(dKC), float(dKA)
+
+
 def solve_labor_demand(grid: Grid, base: CalibratedBase, p: dict[str, float],
                        KC: np.ndarray, KA: np.ndarray, theta: float,
                        ad_prev: np.ndarray, alpha: np.ndarray, t: int,
@@ -50,48 +100,66 @@ def solve_labor_demand(grid: Grid, base: CalibratedBase, p: dict[str, float],
             raise ValueError(f"negative Y_target for industry {i}")
         base_l = L0[i, active]
         w_i = np.asarray(w_prev[i, active], float) * phi
+        # 变量按目标规模归一：u = L / (L0 * s)，u=1 对应基期比例缩放到目标产出
+        s = max(target / max(float(base.Y0[i]), 1e-12), 1e-9)
 
-        def make_L(l_rel: np.ndarray) -> np.ndarray:
+        def make_L(u: np.ndarray) -> np.ndarray:
             L_t = L_out.copy()
-            L_t[i, active] = l_rel * base_l
+            L_t[i, active] = u * base_l * s
             return L_t
 
-        def objective(l_rel: np.ndarray) -> float:
-            return float(np.dot(w_i, l_rel * base_l))
+        def objective(u: np.ndarray) -> float:
+            return float(s * np.dot(w_i, u * base_l))
 
-        def constraint(l_rel: np.ndarray) -> float:
-            L_t = make_L(l_rel)
-            y = _industry_eval(grid, base, p, L_t, KC, KA, theta, ad_prev, alpha,
-                               t, phi, x, g_i)[i]
-            return float(y - target)
+        def objective_jac(u: np.ndarray) -> np.ndarray:
+            return s * w_i * base_l
 
-        starts_l: list[np.ndarray] = []
+        cache = {"u": None, "y": None, "g": None}
+
+        def constraint_and_grad(u: np.ndarray):
+            if cache["u"] is not None and np.array_equal(cache["u"], u):
+                return cache["y"], cache["g"]
+            L_t = make_L(u)
+            y_i, dL, _, _ = _eval_grad_industry(grid, base, p, L_t, KC, KA, theta,
+                                                ad_prev, alpha, t, phi, x, g_i, i)
+            g = dL[active] * base_l * s / target
+            y = y_i / target - 1.0
+            cache["u"] = np.array(u, copy=True); cache["y"] = y; cache["g"] = g
+            return y, g
+
+        def constraint(u: np.ndarray) -> float:
+            return float(constraint_and_grad(u)[0])
+
+        def constraint_jac(u: np.ndarray) -> np.ndarray:
+            return constraint_and_grad(u)[1]
+
+        starts_u: list[np.ndarray] = []
         if L_init is not None:
-            starts_l.append(np.maximum(np.asarray(L_init[i, active], float) / base_l, 0.0))
-        scale = max(target / max(float(base.Y0[i]), 1e-12), 1e-6)
-        starts_l.append(np.full(len(active), scale))
-        starts_l.append(np.full(len(active), max(0.5 * scale, 1e-6)))
-        starts_l = starts_l[:max(1, int(n_starts))]
+            starts_u.append(np.maximum(np.asarray(L_init[i, active], float) / (base_l * s), 0.0))
+        starts_u.append(np.ones(len(active)))
+        starts_u.append(np.full(len(active), 0.5))
+        starts_u = starts_u[:max(1, int(n_starts))]
 
         best = None
-        for x0 in starts_l:
-            res = minimize(objective, x0, method="SLSQP", bounds=[(0.0, None)] * len(active),
-                           constraints=[{"type": "ineq", "fun": constraint}],
+        for u0 in starts_u:
+            res = minimize(objective, u0, method="SLSQP", bounds=[(0.0, None)] * len(active),
+                           jac=objective_jac,
+                           constraints=[{"type": "ineq", "fun": constraint, "jac": constraint_jac}],
                            options={"maxiter": 120, "ftol": 1e-12, "disp": False})
-            l_rel = np.maximum(res.x, 0.0)
-            feas = constraint(l_rel)
-            if feas >= -1e-6 * max(target, 1.0):
-                val = objective(l_rel)
+            u_best = np.maximum(res.x, 0.0)
+            feas = constraint(u_best)
+            if feas >= -1e-6:
+                val = objective(u_best)
                 if best is None or val < best[0] - 1e-12:
-                    best = (val, l_rel, res.success)
+                    best = (val, u_best, res.success)
         if best is None:
             ok = False
-            # 回退：基期比例缩放，保持流程可继续但标记失败
-            best_l = np.full(len(active), scale)
-            best_val = objective(best_l)
+            # 回退：基期比例按目标缩放，保持流程可继续但标记失败
+            best_u = np.ones(len(active))
+            best_val = objective(best_u)
         else:
-            best_val, best_l, _ = best
-        L_out[i, active] = best_l * base_l
+            best_val, best_u, _ = best
+        L_out[i, active] = best_u * base_l * s
         cost_out[i] = best_val
     return LaborSolution(L=L_out, cost=cost_out, success=ok, starts=starts)
 
@@ -130,6 +198,7 @@ def solve_long_run(grid: Grid, base: CalibratedBase, p: dict[str, float],
         w_i = np.asarray(w_prev[i, active], float) * phi
         kc0 = max(float(base.KC0[i]), 1e-12)
         ka0 = max(float(base.KA0[i]), 1e-12)
+        s = max(target / max(float(base.Y0[i]), 1e-12), 1e-9)
 
         def unpack(z):
             l_rel = np.maximum(z[:len(active)], 0.0)
@@ -140,41 +209,56 @@ def solve_long_run(grid: Grid, base: CalibratedBase, p: dict[str, float],
         def make_state(z):
             l_rel, kc_rel, ka_rel = unpack(z)
             L_t = np.zeros_like(L0)
-            L_t[i, active] = l_rel * base_l
-            KC_t = np.zeros(ni); KC_t[i] = kc_rel * kc0
-            KA_t = np.zeros(ni); KA_t[i] = ka_rel * ka0
+            L_t[i, active] = l_rel * base_l * s
+            KC_t = np.zeros(ni); KC_t[i] = kc_rel * kc0 * s
+            KA_t = np.zeros(ni); KA_t[i] = ka_rel * ka0 * s
             return L_t, KC_t, KA_t
 
         def objective(z):
-            l_rel, _, _ = unpack(z)
-            return float(np.dot(w_i, l_rel * base_l) + r_C * kc0 * max(float(z[len(active)]), 0.0)
-                         + float(r_A[i]) * ka0 * max(float(z[len(active) + 1]), 0.0))
+            l_rel, kc_rel, ka_rel = unpack(z)
+            return float(s * (np.dot(w_i, l_rel * base_l) + r_C * kc0 * kc_rel
+                              + float(r_A[i]) * ka0 * ka_rel))
 
-        def constraint(z):
+        def objective_jac(z):
+            return s * np.concatenate([w_i * base_l, [r_C * kc0, float(r_A[i]) * ka0]])
+
+        cache = {"z": None, "y": None, "g": None}
+
+        def constraint_and_grad(z):
+            z = np.asarray(z, float)
+            if cache["z"] is not None and np.array_equal(cache["z"], z):
+                return cache["y"], cache["g"]
             L_t, KC_t, KA_t = make_state(z)
             L_t[i] = np.where(grid.mask[i], L_t[i], L0[i])
             KC_use = np.where(np.arange(ni) == i, KC_t, base.KC0)
             KA_use = np.where(np.arange(ni) == i, KA_t, base.KA0)
-            y = _industry_eval(grid, base, p, L_t, KC_use, KA_use, theta,
-                               ad_prev, alpha, t, phi, x, g_i)[i]
-            return float(y - target)
+            y_i, dL, dKC, dKA = _eval_grad_industry(grid, base, p, L_t, KC_use, KA_use,
+                                                    theta, ad_prev, alpha, t, phi, x, g_i, i)
+            g = np.concatenate([dL[active] * base_l * s, [dKC * kc0 * s, dKA * ka0 * s]]) / target
+            y = y_i / target - 1.0
+            cache["z"] = np.array(z, copy=True); cache["y"] = y; cache["g"] = g
+            return y, g
 
-        scale = max(target / max(float(base.Y0[i]), 1e-12), 1e-6)
-        starts_z = []
-        starts_z.append(np.concatenate([np.full(len(active), scale), [scale, scale]]))
-        starts_z.append(np.concatenate([np.ones(len(active)), [1.0, 1.0]]))
-        starts_z.append(np.concatenate([np.full(len(active), max(0.5 * scale, 1e-6)),
-                                        [max(0.5 * scale, 1e-6), max(0.5 * scale, 1e-6)]]))
+        def constraint(z):
+            return float(constraint_and_grad(z)[0])
+
+        def constraint_jac(z):
+            return constraint_and_grad(z)[1]
+
+        starts_z = [
+            np.ones(len(active) + 2),
+            np.full(len(active) + 2, 0.5),
+        ]
         starts_z = starts_z[:max(1, int(n_starts))]
         bounds = [(0.0, None)] * (len(active) + 2)
         best = None
         for z0 in starts_z:
-            res = minimize(objective, z0, method="SLSQP", bounds=bounds,
-                           constraints=[{"type": "ineq", "fun": constraint}],
+            res = minimize(objective, z0, method="SLSQP", bounds=bounds, jac=objective_jac,
+                           constraints=[{"type": "ineq", "fun": constraint, "jac": constraint_jac}],
                            options={"maxiter": 150, "ftol": 1e-11, "disp": False})
             z = np.maximum(res.x, 0.0)
             feas = constraint(z)
-            if feas >= -1e-5 * max(target, 1.0):
+            if feas >= -1e-5:
                 val = objective(z)
                 if best is None or val < best[0] - 1e-12:
                     best = (val, z)
@@ -185,9 +269,9 @@ def solve_long_run(grid: Grid, base: CalibratedBase, p: dict[str, float],
         else:
             best_val, z_best = best
         l_rel, kc_rel, ka_rel = unpack(z_best)
-        L_out[i, active] = l_rel * base_l
-        KC_out[i] = kc_rel * kc0
-        KA_out[i] = ka_rel * ka0
+        L_out[i, active] = l_rel * base_l * s
+        KC_out[i] = kc_rel * kc0 * s
+        KA_out[i] = ka_rel * ka0 * s
         cost_out[i] = best_val
     return LongRunSolution(L=L_out, KC=KC_out, KA=KA_out, cost=cost_out,
                            success=ok, starts=n_starts)
