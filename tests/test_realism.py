@@ -3,9 +3,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from socsim.pack import load_pack, validate_pack
-from socsim.realism import (_initial_state_realism, _quarter_eval_realism,
-                           plausibility_gates, run_realistic)
+from socsim.pack import ScenarioValidationError, load_pack, validate_pack, validate_scenario
+from socsim.realism import (_initial_state_realism, _peasant_absorption_cap,
+                           _quarter_eval_realism, plausibility_gates, run_realistic)
 from socsim.schema import Scenario, Horizon
 from socsim.meso import run_meso
 
@@ -45,6 +45,7 @@ def test_realism_short_run_is_plausible_and_deterministic():
     r1 = run_realistic(pk, sc)
     r2 = run_realistic(pk, sc)
     assert r1.meta["engine"] == "meso_realism"
+    assert r1.meta["plausibility"]["all_pass"] is True
     assert len(r1.quarters) == 12
     assert all(c.ok for _q, ch in r1.checks for c in ch)
     for k in r1.series:
@@ -82,6 +83,82 @@ def test_realism_replay_dual_gdp_and_industry_shares():
     assert cal["n_compared"] == 14
     # 基期锚点复现（不是外部验证）：二元总产出 + 并入农业的小农产出
     assert cal["mean_rel_error"] < 0.03
+
+
+def test_realism_shock_layer_is_seeded_and_optional():
+    pk, sc = _scenario(years=2)
+    st, ctx = _initial_state_realism(pk, sc)
+    # 默认 pack 是确定性核心（shock=0）
+    assert np.allclose(ctx["tfp_shock_path"], 0.0)
+    assert np.allclose(ctx["inv_shock_path"], 0.0)
+    rb = pk.data.realism.model_copy(update={
+        "tfp_shock_sigma_annual": 0.02, "investment_shock_sigma_annual": 0.04})
+    pk2 = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb})})
+    r0 = run_realistic(pk, sc)
+    r1 = run_realistic(pk2, sc)
+    r2 = run_realistic(pk2, sc)
+    assert all(c.ok for _q, ch in r1.checks for c in ch)
+    for k in r1.series:
+        assert np.array_equal(r1.series[k], r2.series[k]), k
+    # 非零冲击确实改变轨迹（不是静默无效）
+    assert not np.allclose(r1.series["Y_total"], r0.series["Y_total"], rtol=1e-9, atol=1e-9)
+    assert np.all(r1.series["Y_total"] > 0)
+    assert np.all((r1.series["labor_share"] > 0.45) & (r1.series["labor_share"] < 0.60))
+
+
+def test_realism_optional_open_economy_and_income_demography():
+    pk, sc = _scenario(years=2)
+    rb = pk.data.realism.model_copy(update={
+        "export_share_0": 0.02, "import_share_0": 0.015, "world_growth_annual": 0.02,
+        "pop_growth_income_response": 0.8, "investment_profit_sensitivity": 0.5})
+    pk2 = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb})})
+    res = run_realistic(pk2, sc)
+    assert all(c.ok for _q, ch in res.checks for c in ch)
+    assert res.meta["plausibility"]["all_pass"] is True
+    assert np.all(np.isfinite(res.series["Y_total"])) and np.all(res.series["Y_total"] > 0)
+    assert np.all(np.isfinite(np.asarray(res.series["NXr"], float)))
+
+
+def test_realism_peasant_absorption_cap_has_no_late_compounding():
+    pk, _ = _scenario()
+    rb = pk.data.realism
+    P0 = rb.peasant_labor_0
+    P_min = rb.min_peasant_labor_share * P0
+    # 早期允许至多 1.25×当前（且不超过 1.25×P0）
+    assert _peasant_absorption_cap(P0, P0, P_min, rb) == pytest.approx(1.25 * P0)
+    assert _peasant_absorption_cap(0.6 * P0, P0, P_min, rb) == pytest.approx(0.75 * P0)
+    # 城市化完成后（低于残余阈值）不再允许净吸收，避免复利式再小农化
+    residual = P_min + rb.peasant_absorption_buffer * P0
+    assert _peasant_absorption_cap(P_min, P0, P_min, rb) == pytest.approx(P_min)
+    assert _peasant_absorption_cap(residual - 1.0, P0, P_min, rb) == pytest.approx(residual - 1.0)
+
+
+def test_realism_tax_cards_run_and_unsupported_cards_rejected():
+    pk, _ = _scenario(years=1)
+    for card in [
+        {"type": "policy.consumption_tax", "delta_rate": 0.10, "start_year": 1922},
+        {"type": "policy.income_tax", "multiplier": 1.1, "start_year": 1922},
+        {"type": "policy.gov_spending", "delta_gdp_share": 0.02, "start_year": 1922},
+    ]:
+        sc = Scenario(name="card", pack=pk.meta.name, seed=42,
+                      horizon={"start_year": 1922, "years": 1}, cards=[card])
+        validate_scenario(sc, pk, engine="meso")
+        res = run_realistic(pk, sc)
+        assert all(c.ok for _q, ch in res.checks for c in ch)
+        # 家庭负储蓄不超过宣称的 20% 信贷上限（允许数值小误差）
+        s_h = res.series["S_h_total"][0, 0]
+        ydisp = res.series["Ydisp"][0].sum()
+        assert s_h >= -(pk.data.realism.household_credit_limit + 0.01) * ydisp
+    for bad in [
+        {"type": "policy.financing", "mode": "tax", "instrument": "income_tax", "start_year": 1922},
+        {"type": "policy.retraining", "annual_gdp_share": 0.01, "duration_quarters": 4,
+         "distance_cut": 0.5, "match_gain": 0.5, "start_year": 1922},
+        {"type": "tech.ai_progress", "capability_growth_annual": 0.1, "start_year": 1922},
+    ]:
+        sc = Scenario(name="bad", pack=pk.meta.name, seed=42,
+                      horizon={"start_year": 1922, "years": 1}, cards=[bad])
+        with pytest.raises(ScenarioValidationError):
+            validate_scenario(sc, pk, engine="meso")
 
 
 def test_run_meso_dispatches_realism_and_keeps_legacy_engines():

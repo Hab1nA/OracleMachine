@@ -3,8 +3,8 @@ meta:
   version: '0.2'
   base_year: 1922
   schema_version: 2
-  description: 1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.2，M2.5 二元经济）：人口约 1.41 亿、GDP 人均约 974 2011 国际元（Maddison 2020 Former USSR）、总就业约 6,000
-    万（正式部门 1,863 万 + 小农家庭 4,137 万）；农业占主导；所有结构/参数为 C 级历史占位或一般社会科学先验，非 1922 年后历史拟合。
+  description: 1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.2，M2.5 二元经济）：人口约 1.41 亿（1920 年 1.368 亿 + 一般增长先验）、GDP 人均约 974 2011 国际元（Maddison
+    2020 对 1922 起点的估计）、总就业约 6,000 万（正式部门 1,863 万 + 小农家庭 4,137 万）；农业占主导；所有结构/参数为 C 级历史占位或一般社会科学先验；不使用任何 1922 年后历史观测/事件/结果。
   theory_commitment: marxian_v1
 industries:
 - 农业与林业
@@ -993,7 +993,7 @@ data:
     peasant_labor_0: 4137.221
     peasant_land_alpha: 0.3
     peasant_market_share_0: 0.25
-    peasant_market_price_elasticity: 0.3
+    peasant_market_integration_gain: 0.2
     peasant_tfp_growth_initial_annual: 0.015
     peasant_tfp_growth_floor_annual: 0.002
     peasant_tfp_growth_decay_years: 60.0
@@ -1010,13 +1010,17 @@ data:
     - 0.03
     peasant_absorption_mult: 1.25
     min_peasant_labor_share: 0.05
+    peasant_absorption_buffer: 0.1
     max_lfpr: 0.88
     migration_cost: 0.15
     migration_search_rate: 0.1
     max_hiring_rate_quarter: 0.02
     friction_sep_rate: 0.012
+    max_unemployment_hiring_rate: 0.2
     formal_wage_share_0: 0.5
     labor_share_target: 0.55
+    share_target_urban_gain: 0.05
+    share_target_unemployment_sensitivity: 0.3
     min_profit_share: 0.1
     wage_beta_u: 0.12
     wage_share_feedback: 0.8
@@ -1032,6 +1036,7 @@ data:
     pop_growth_initial_annual: 0.015
     pop_growth_floor_annual: 0.001
     pop_growth_decay_years: 60.0
+    pop_growth_income_response: 0.8
     resource_stock_quarters: 30000.0
     resource_intensity:
     - 0.15
@@ -1046,12 +1051,16 @@ data:
     - 0.08
     resource_scarcity_elasticity: 0.08
     resource_efficiency_gain_annual: 0.02
+    tfp_shock_sigma_annual: 0.0
+    tfp_shock_persistence: 0.8
+    investment_shock_sigma_annual: 0.0
+    investment_shock_persistence: 0.65
     investment_adjust_speed: 0.04
     max_investment_share: 0.4
     capacity_expansion_cap: 0.025
     fiscal_g_stabilizer: 0.5
     fiscal_debt_target: 0.2
-    fiscal_debt_feedback: 0.04
+    fiscal_debt_feedback: 1.2
     max_deficit_ratio: 0.1
     household_credit_limit: 0.2
 params:

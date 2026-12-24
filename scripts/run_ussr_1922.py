@@ -73,10 +73,18 @@ def main() -> None:
         W_total = float(np.sum(rec["W"]))
         Yp = float(rec["Y_peasant"][0])
         Yf = float(rec["Y_f_val"][0]) if np.ndim(rec["Y_f_val"]) else float(rec["Y_f_val"])
+        # 结构转型份额：农业含小农产出；工业=采矿+金属+轻工+建筑；其余为服务/其他
+        Y_ind_total = rec["Y"].copy()
+        Y_ind_total[0] += Yp
+        tot_ind = max(float(Y_ind_total.sum()), 1e-12)
+        agri_share = float(Y_ind_total[0] / tot_ind)
+        industry_share = float(Y_ind_total[[1, 2, 3, 4]].sum() / tot_ind)
+        services_share = max(0.0, 1.0 - agri_share - industry_share)
         C_val = float(np.sum(rec["Cr"]))
+        C_own = float(rec["C_own"][0])
         G_val = float(np.sum(rec["Gr"]))
         I_val = float(np.sum(rec["I_real"]))
-        pop = float(prev.Pop)
+        pop = float(rec["Pop"][0])
         row = {
             "quarter": t, "year": year, "q": t % 4,
             "Y_total": y, "Y_formal": Yf, "Y_peasant": Yp,
@@ -86,15 +94,17 @@ def main() -> None:
             "capital_share": float(rec["capital_share"][0]),
             "total_labor_mixed_share": (W_total + Yp) / max(y, 1e-12),
             "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
-            "debt_to_gdp": float(prev.B / max(prev.Y_total_prev_val, 1e-12)),
+            "debt_to_gdp": float(rec["debt_to_gdp"][0]),
             "P_peasant": float(rec["P"][0]), "E_formal": float(rec["E_formal"][0]),
             "U": float(rec["U"][0]), "NLF": float(rec["NLF"][0]), "Pop": pop,
             "peasant_share": float(rec["peasant_share"][0]),
             "w_avg": float(rec["w_bar"][0]), "prod": float(rec["prod"][0]),
-            "K": float(np.sum(prev.KC)), "KA": float(np.sum(prev.KA)),
-            "resource_ratio": float(rec["R_ratio"][0]),
-            "C_share": C_val / max(y, 1e-12), "G_share": G_val / max(y, 1e-12),
-            "I_share": I_val / max(y, 1e-12),
+            "K": float(np.sum(rec["K_end"])), "KA": float(np.sum(rec["KA_end"])),
+            "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
+            "C_share": (C_val + C_own) / max(y, 1e-12), "G_share": G_val / max(y, 1e-12),
+            "I_share": I_val / max(y, 1e-12), "C_own": C_own,
+            "agri_share": agri_share, "industry_share": industry_share,
+            "services_share": services_share,
         }
         rows.append(row)
         ratio_history.append((row["unemployment_rate"], row["labor_share"],
@@ -154,10 +164,11 @@ def main() -> None:
                                       encoding="utf-8")
     (OUT / "trajectory.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2),
                                          encoding="utf-8")
-    with (OUT / "trajectory.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
+    if rows:
+        with (OUT / "trajectory.csv").open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            w.writeheader()
+            w.writerows(rows)
     print(json.dumps({k: summary[k] for k in ("stop_reason", "stop_year", "stop_quarter",
                                               "quarters_run", "elapsed_sec")},
                      ensure_ascii=False, indent=2))

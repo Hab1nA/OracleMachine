@@ -34,8 +34,8 @@ def run_variant(pk, years=40):
             "unemployment_rate": float(rec["unemployment_rate"][0]),
             "labor_share": float(rec["labor_share"][0]),
             "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
-            "debt_to_gdp": float(st.B / max(st.Y_total_prev_val, 1e-12)),
-            "resource_ratio": float(rec["R_ratio"][0]),
+            "debt_to_gdp": float(rec["debt_to_gdp"][0]),
+            "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
         })
         st = ns
     g = plausibility_gates(rows)
@@ -57,6 +57,15 @@ def run_variant(pk, years=40):
 
 
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--years", type=int, default=40)
+    ap.add_argument("--variants", default="",
+                    help="逗号分隔的变体名（默认全部；可用 baseline,tfp_low,...）")
+    ap.add_argument("--out-dir", default="")
+    args = ap.parse_args()
+    years = int(args.years)
+    out_dir = ROOT / args.out_dir if args.out_dir else OUT
     base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
     rb = base.data.realism
     variants = {
@@ -73,21 +82,27 @@ def main() -> None:
         "resource_stress": rb.model_copy(update={"resource_stock_quarters": 10000.0}),
         "wage_unemployment_more_sensitive": rb.model_copy(update={"wage_beta_u": 0.20}),
     }
+    if args.variants:
+        wanted = [x.strip() for x in args.variants.split(",") if x.strip()]
+        unknown = [x for x in wanted if x not in variants]
+        if unknown:
+            raise SystemExit(f"unknown variants: {unknown}")
+        variants = {k: variants[k] for k in wanted}
     results = {}
     t0 = time.time()
     for name, rb_v in variants.items():
         pk = base.model_copy(update={"data": base.data.model_copy(update={"realism": rb_v})})
         t1 = time.time()
-        results[name] = run_variant(pk, years=40)
+        results[name] = run_variant(pk, years=years)
         results[name]["elapsed_sec"] = round(time.time() - t1, 1)
         print(name, json.dumps(results[name], ensure_ascii=False), flush=True)
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "summary.json").write_text(json.dumps({
-        "note": "40-year directional sensitivity; not a confidence interval and not fitted to post-1922 history",
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "summary.json").write_text(json.dumps({
+        "note": f"{years}-year directional sensitivity; not a confidence interval and not fitted to post-1922 history",
         "elapsed_sec": round(time.time() - t0, 1),
         "variants": results,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("wrote", OUT / "summary.json")
+    print("wrote", out_dir / "summary.json")
 
 
 if __name__ == "__main__":

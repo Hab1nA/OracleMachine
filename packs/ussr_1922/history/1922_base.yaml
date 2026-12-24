@@ -5,7 +5,7 @@ observations:
     period: "1922"
     value: 1373.34
     unit: "亿元/年"
-    source: "Maddison Project Database 2020（Former USSR 1922 GDP per capita 974 2011 int$）× 1922 人口约 141,000,000（1920–1926 普查趋势插值）"
+    source: "Maddison Project Database 2020（Former USSR 1922 GDP per capita 974 2011 int$，对 1922 起点的估计）× 1922 人口约 141,000,000（1920 年 136.8m + 一般增长先验，不使用 1922 年后普查）"
     source_grade: B
     split: calibration
     model_support: active

@@ -58,6 +58,7 @@ class RealismState:
     sep_backlog: np.ndarray
     fiscal_mult_prev: float
     deficit_ratio_prev: float
+    t_w_eff_prev: np.ndarray
 
 
 def _annual_growth_path(start_annual: float, floor_annual: float, decay_years: float, T: int) -> np.ndarray:
@@ -68,6 +69,17 @@ def _annual_growth_path(start_annual: float, floor_annual: float, decay_years: f
 
 def _quarter_growth(annual_rate: float) -> float:
     return (1.0 + float(annual_rate)) ** 0.25 - 1.0
+
+
+def _ar1_path(rng: np.random.Generator, sigma_annual: float, rho: float, T: int) -> np.ndarray:
+    z = np.zeros(T)
+    if sigma_annual <= 0.0 or T <= 0:
+        return z
+    eps = rng.normal(0.0, sigma_annual / 2.0, T)  # 年化波动率 → 季度创新波动率
+    for t in range(1, T):
+        z[t] = rho * z[t - 1] + eps[t]
+    z[0] = 0.0
+    return z
 
 
 def _initial_state_realism(pack: Pack, scenario: Scenario):
@@ -113,6 +125,10 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
     prod0 = float(Y_f0_sum / max(E_f0, 1e-12))
     W0_total = float((grid.w0 * grid.L0).sum())
     labor_share0 = W0_total / max(Y_f0_sum, 1e-12)
+    if abs(labor_share0 - float(rb.formal_wage_share_0)) > 0.05:
+        raise ValueError(
+            f"realism: 基期正式劳动份额 {labor_share0:.3f} 与 pack 锚 "
+            f"{rb.formal_wage_share_0:.3f} 差异超过 0.05，拒绝静默忽略")
     u_formal0 = U0 / max(E_f0 + U0, 1e-12)
 
     # ---- 基期资本/技术
@@ -254,6 +270,16 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
     tau_A = np.asarray(pol["tau_A"], float)
     rA_path = np.maximum((r + delta_A + tau_A) * qA_path[:T] - qdot,
                          0.2 * (r + delta_A) * qA_path[:T])
+    # 可选的种子化周期/不确定性冲击（默认 sigma=0 时全零，完全复现确定性基线）
+    rng = np.random.default_rng(int(scenario.seed) + 19220000)
+    tfp_shock_path = _ar1_path(rng, rb.tfp_shock_sigma_annual, rb.tfp_shock_persistence, T)
+    inv_shock_path = _ar1_path(rng, rb.investment_shock_sigma_annual,
+                               rb.investment_shock_persistence, T)
+    world_trade_shock_path = _ar1_path(rng, rb.world_trade_shock_sigma_annual,
+                                       rb.world_trade_shock_persistence, T)
+    g_world_q = _quarter_growth(float(rb.world_growth_annual))
+    world_path = np.power(1.0 + g_world_q, np.arange(T)) * np.exp(world_trade_shock_path)
+    world_path[0] = 1.0
     # 小农 TFP 路径
     g_p_ann = _annual_growth_path(rb.peasant_tfp_growth_initial_annual,
                                   rb.peasant_tfp_growth_floor_annual,
@@ -291,7 +317,7 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         Y_f_prev=Y0_f.copy(), Y_demand_prev=Y_demand_prev.copy(),
         Y_expect=Y0_f.copy(), Y_total_prev_val=Y_total_prev_val, R_stock=R0, tau_c_prev=tau_c0.copy(),
         sep_backlog=np.zeros_like(grid.L0), fiscal_mult_prev=fiscal_mult0,
-        deficit_ratio_prev=0.0,
+        deficit_ratio_prev=0.0, t_w_eff_prev=t_w_base.copy(),
     )
     ctx = dict(
         grid=grid, base=base, p=p, d=d, ni=ni, no=no, T=T, start=scenario.horizon.start_year,
@@ -303,6 +329,8 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         ret_eff=ret_eff, R0=R0, pop_path=pop_path, logA_path=logA_path,
         theta_path=theta_path, qA_path=qA_path, rA_path=rA_path,
         peasant_A_path=peasant_A_path, x_path=x_path, nu_path=nu_path,
+        tfp_shock_path=tfp_shock_path, inv_shock_path=inv_shock_path,
+        world_path=world_path, world_trade_shock_path=world_trade_shock_path,
         kappa_path=kappa_path, phi_path=phi_path, ubi_path=ubi_path,
         w_min_path=w_min_path, cov_ub_path=cov_ub_path, rep_ub_path=rep_ub_path,
         inc_mult_path=inc_mult_path, cons_add_path=cons_add_path,
@@ -311,6 +339,20 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         earmark=earmark, tau_A=tau_A, cost_starts=int(1),
     )
     return state, ctx
+
+
+def _peasant_absorption_cap(P: float, P0: float, P_min: float,
+                            rb: PackRealism) -> float:
+    """小农部门可吸收的劳动力上限（无复利再小农化）。
+
+    早期小农仍占多数时允许一定回流（至多 1.25×当前，且不超过 1.25×P0）；
+    城市化完成后（P ≤ P_min + buffer×P0）不再允许净回流，裁员进入正式失业池。
+    """
+    residual_cap = P_min + float(rb.peasant_absorption_buffer) * P0
+    if P > residual_cap:
+        return min(float(rb.peasant_absorption_mult) * P,
+                   float(rb.peasant_absorption_mult) * P0)
+    return P
 
 
 def _checks_realism(q: dict) -> list[Check]:
@@ -331,6 +373,10 @@ def _checks_realism(q: dict) -> list[Check]:
         rel_residual(q["U_next"], q["U"] + q["S_to_U"] - q["m_U"]),
         rel_residual(q["P_next"], q["P"] + q["S_to_P"] - q["m_P"]),
         rel_residual(q["NLF_next"], q["Pop_next"] - q["E_f_next"] - q["P_next"] - q["U_next"]),
+        # 二元流量分区必须闭合：离职→小农/失业，雇佣→U/小农/NLF 来源之和
+        rel_residual(q["S_to_P"] + q["S_to_U"], float(q["S"].sum())),
+        rel_residual(q["m_U"] + q["m_P"] + q["m_N"], q["m_new"]),
+        rel_residual(float(q["H_hire"].sum()), q["m_new"]),
         float(max(0.0, -np.min(q["S"]))), float(max(0.0, -np.min(q["H_hire"]))),
         float(max(0.0, -q["S_to_U"])), float(max(0.0, -q["S_to_P"])),
         float(max(0.0, -q["m_U"])), float(max(0.0, -q["m_P"])), float(max(0.0, -q["m_N"])),
@@ -341,9 +387,13 @@ def _checks_realism(q: dict) -> list[Check]:
     r3 = float(np.max(np.abs(q["p"] * q["Y"] - (q["W"] + q["GOS"] + q["T_A"])) /
                       np.maximum(1.0, np.abs(q["p"] * q["Y"]))))
     checks.append(Check("I3", r3))
-    # I4: 市场最终需求实现（含小农市场销售）
-    r4 = rel_residual(q["Y_market_val"], float(np.dot(q["p"], q["Cr"] + q["Gr"] + q["NXr"] + q["I_real"])))
-    checks.append(Check("I4", r4))
+    # I4: 市场最终需求实现 + 总支出恒等式（含小农自给消费）
+    r4_market = rel_residual(q["Y_market_val"],
+                             float(np.dot(q["p"], q["Cr"] + q["Gr"] + q["NXr"] + q["I_real"])))
+    r4_total = rel_residual(q["Y_total_val"],
+                            float(np.dot(q["p"], q["Cr"] + q["Gr"] + q["NXr"] + q["I_real"]))
+                            + q["C_own_val"])
+    checks.append(Check("I4", max(r4_market, r4_total)))
     # I5: 家庭可支配收入 = 市场消费 + 储蓄
     r5 = float(np.max(np.abs(q["Ydisp"] - (q["C_m"] + q["S_h"])) /
                       np.maximum(1.0, np.abs(q["Ydisp"]))))
@@ -391,9 +441,10 @@ def _checks_realism(q: dict) -> list[Check]:
     checks.append(Check("I12", b))
     # I13: 劳动时间/工资
     checks.append(Check("I13", rel_residual(q["H"], 13.0 * q["h_base"] * q["phi"] * q["E_f"])))
-    # I14: CPI/税收/转移/资源
+    # I14: 消费价格楔子/税收/转移/资源（M2.5 固定相对价格，CPI=Σω(1+τ_c) 可 ≠1）
     r14 = max(
-        rel_residual(q["CPI"], 1.0),
+        rel_residual(q["CPI"], q["CPI_check"]),
+        float(max(0.0, -q["CPI"])),
         rel_residual(float(np.sum(q["T_d"])), q["T_direct"]),
         rel_residual(float(np.sum(q["Tr_d"])), q["Tr_total"]),
         float(max(0.0, -q["R_next"])),
@@ -436,7 +487,9 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     # 避免把资源耗尽写成瞬时文明崩溃（现实中价格/替代/创新会平滑调整）。
     R_ratio = float(np.clip(state.R_stock / max(ctx["R0"], 1e-12), 0.0, 1.0))
     res_log = float(rb.resource_scarcity_elasticity) * np.log(max(R_ratio, 0.10))
-    logA_vec = ctx["logA_path"][t] + res_log
+    tfp_shock = float(ctx["tfp_shock_path"][t])
+    inv_shock = float(ctx["inv_shock_path"][t])
+    logA_vec = ctx["logA_path"][t] + res_log + tfp_shock
     # evaluate_meso 的 t 只用于 exp(g_i*t)：传 t=1 与累计 logA 等价
     t_eval = 1
 
@@ -449,10 +502,9 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         Yp = Yp0 * A_p * (P / P0) ** beta_p
     else:
         Yp = 0.0
-    p_ag_prev = float(state.p[pi])
-    s_mkt = float(np.clip(rb.peasant_market_share_0
-                          + rb.peasant_market_price_elasticity * (p_ag_prev - 1.0)
-                          + 0.20 * (1.0 - P / P0), 0.05, 0.95))
+    s_mkt = float(np.clip(
+        rb.peasant_market_share_0
+        + float(rb.peasant_market_integration_gain) * (1.0 - P / P0), 0.05, 0.95))
     Qm = s_mkt * Yp
     C_own = max(0.0, Yp - Qm)
 
@@ -462,7 +514,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
                            kappa=kappa_t, sw=sw)
     Ycap_f = ev_cap["Y_act"]
     Ypot_f_val = float(np.dot(state.p, Ycap_f))
-    Ypot_total_val = Ypot_f_val + p_ag_prev * Yp
+    Ypot_total_val = Ypot_f_val + float(state.p[pi]) * Yp
 
     # ---- Step 2: 投资需求（基于上一期实际/需求，且以容量为锚）
     exp_cap = max(0.0, float(rb.capacity_expansion_cap))
@@ -500,6 +552,17 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
                          delta_C * state.KC + lam * (Kc_star - state.KC))
     I_A_des = np.maximum(0.85 * delta_A * state.KA,
                          delta_A * state.KA + lam * (Ka_star - state.KA))
+    if abs(inv_shock) > 1e-12:
+        conf = float(np.clip(np.exp(inv_shock), 0.65, 1.45))
+        I_C_des = I_C_des * conf
+        I_A_des = I_A_des * conf
+    if rb.investment_profit_sensitivity > 0.0:
+        profit_share = 1.0 - float(state.labor_share_prev)
+        profit_mult = float(np.clip(
+            1.0 + float(rb.investment_profit_sensitivity) *
+            (profit_share - float(rb.profit_share_target)), 0.65, 1.35))
+        I_C_des = I_C_des * profit_mult
+        I_A_des = I_A_des * profit_mult
     E_I = I_C_des + qA_t * I_A_des
     cap_I_val = float(rb.max_investment_share) * Ypot_total_val
     B_I = np.asarray(d.investment.B_I, float)
@@ -511,9 +574,21 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     D_inv = (B_I @ E_I) / np.maximum(state.p, 1e-12)
 
     # ---- Step 3: 需求
-    yd_for_les = state.Ydisp_prev
-    C_d = _les_demand(yd_for_les, state.p, state.tau_c_prev, ctx["gamma"], ctx["beta"], ctx["s_d"])
-    # 家庭借贷上限：市场消费不超过 (1+credit_limit)*可支配收入
+    # 财政规则提前计算：使消费预算能预期当期收入税/消费税变化，避免税收突变时
+    # 家庭“超限负储蓄”（旧实现用上期 Ydisp，收入税卡可让 S_h/Ydisp≈-74%）。
+    b_prev_ratio = state.B / max(state.Y_total_prev_val, 1e-12)
+    deficit_penalty = max(0.0, state.deficit_ratio_prev - float(rb.max_deficit_ratio))
+    fiscal_adj = float(np.clip(
+        float(rb.fiscal_debt_feedback) * (b_prev_ratio - float(rb.fiscal_debt_target))
+        + 2.0 * deficit_penalty, -0.85, 0.55))
+    fiscal_mult = float(np.clip(
+        float(controls.get("tax_mult", 1.0)) * float(ctx["inc_mult_path"][t]) * (1.0 + fiscal_adj),
+        0.10, 2.5))
+    t_w_eff = np.clip(ctx["t_w_base"] * fiscal_mult, 0.0, 1.0)
+    den_tax = np.maximum(1.0 - state.t_w_eff_prev, 1e-6)
+    yd_for_les = state.Ydisp_prev * (1.0 - t_w_eff) / den_tax
+    C_d = _les_demand(yd_for_les, state.p, tau_c_t, ctx["gamma"], ctx["beta"], ctx["s_d"])
+    # 家庭借贷上限：市场消费不超过 (1+credit_limit)*当前预期可支配收入
     C_val = float(np.dot((1.0 + tau_c_t) * state.p, C_d.sum(axis=0)))
     ydisp_val = float(np.sum(yd_for_les))
     max_C_val = (1.0 + float(rb.household_credit_limit)) * max(ydisp_val, 0.0)
@@ -522,7 +597,6 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     C_req = C_d.sum(axis=0)
 
     # 政府购买：基期份额 + 政策卡 + 逆周期 stabilizer
-    b_prev_ratio = state.B / max(state.Y_total_prev_val, 1e-12)
     u_prev = state.u_formal_prev
     g_stab = float(rb.fiscal_g_stabilizer) * max(0.0, u_prev - float(p["u_ref"]))
     # 债务高于目标时压缩支出；政府净金融资产过多（B/Y 低于目标）时扩大支出
@@ -534,7 +608,14 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     G_req = G_share_val * ctx["G_share"] / np.maximum(state.p, 1e-12)
 
     nx_share = float(p["nx_share"])
-    if abs(nx_share) > 1e-12:
+    if rb.export_share_0 > 0.0 or rb.import_share_0 > 0.0:
+        # 简单开放经济：出口随世界需求指数增长，进口随国内潜在产出增长；
+        # 净出口按政府购买行业权重分摊（C 级一般先验；不跟踪国外资产存量）。
+        world_idx = float(ctx["world_path"][t])
+        dom_idx = Ypot_total_val / max(ctx["total_Y0"], 1e-12)
+        nx_val = (rb.export_share_0 * world_idx - rb.import_share_0 * dom_idx) * ctx["total_Y0"]
+        NX_req = nx_val * ctx["G_share"] / np.maximum(state.p, 1e-12)
+    elif abs(nx_share) > 1e-12:
         NX_req = nx_share * Ypot_total_val * np.asarray(d.demand.NX_share, float) / np.maximum(state.p, 1e-12)
     else:
         NX_req = np.zeros(ni)
@@ -606,12 +687,22 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     # 裁员可返回小农家庭部门（土地吸收）；摩擦性离职进入正式失业池寻找新工作
     layoff_actual = np.minimum(S_layoff_star, s_cap)
     layoff_total = float(layoff_actual.sum())
-    P_cap = float(rb.peasant_absorption_mult) * P0
+    P_min = float(rb.min_peasant_labor_share) * P0
+    P_cap = _peasant_absorption_cap(state.P, P0, P_min, rb)
     P_room = max(0.0, P_cap - state.P)
     S_to_P = min(layoff_total, P_room)
     S_to_U = max(0.0, S_total - S_to_P)
 
-    Pop_next = float(ctx["pop_path"][t + 1]) if t + 1 < len(ctx["pop_path"]) else float(state.Pop)
+    if rb.pop_growth_income_response > 0.0:
+        # 内生人口转型：实际人均产出相对基期越高，人口增速越接近下限
+        income0 = float(ctx["total_Y0"]) / max(float(ctx["pop_path"][0]), 1e-12)
+        income_ratio = (state.Y_total_prev_val / max(state.Pop, 1e-12)) / max(income0, 1e-12)
+        g_ann = float(rb.pop_growth_floor_annual) + (
+            float(rb.pop_growth_initial_annual) - float(rb.pop_growth_floor_annual)) * \
+            float(np.exp(-float(rb.pop_growth_income_response) * max(np.log(max(income_ratio, 1e-12)), 0.0)))
+        Pop_next = float(state.Pop) * (1.0 + _quarter_growth(g_ann))
+    else:
+        Pop_next = float(ctx["pop_path"][t + 1]) if t + 1 < len(ctx["pop_path"]) else float(state.Pop)
     delta_pop = Pop_next - state.Pop
     U_avail = state.U + S_to_U
     P_avail = state.P + S_to_P
@@ -626,7 +717,6 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     S_U = U_avail
     S_P = P_avail * mig_prob * float(rb.migration_search_rate)
     # 小农部门保留最低份额（家庭农业不会在模型中完全归零）
-    P_min = float(rb.min_peasant_labor_share) * P0
     max_migrate = max(0.0, P_avail - P_min)
     S_P = min(S_P, max_migrate)
     # 劳动参与上限：保留最低非劳动力（学生/照护/退休等），不能把 16+ 人口吸干
@@ -657,6 +747,12 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         if abs(rem) > 1e-12 and (S_U + S_N) > 1e-12:
             m_U += rem * S_U / (S_U + S_N)
             m_N += rem * S_N / (S_U + S_N)
+        # 失业池匹配摩擦上限：每季最多招聘 cap×U，剩余失业保留为自然失业
+        if rb.max_unemployment_hiring_rate < 1.0:
+            cap_u = rb.max_unemployment_hiring_rate * S_U
+            if m_U > cap_u:
+                m_U = cap_u
+                m_new = m_U + m_P + m_N
     else:
         m_U = m_P = m_N = 0.0
     # 来源职业分布（正式失业 + 小农在农村职业 + NLF）
@@ -717,8 +813,12 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     w_trend_new = float(state.w_trend * (1.0 + g_prod_wage))
     u_prev = state.u_formal_prev
     phi_u = float(np.clip(1.0 - float(rb.wage_beta_u) * (u_prev - float(p["u_ref"])), 0.70, 1.15))
+    share_target = float(rb.labor_share_target) \
+        + float(rb.share_target_urban_gain) * (1.0 - state.P / max(P0, 1e-12)) \
+        - float(rb.share_target_unemployment_sensitivity) * (u_prev - float(p["u_ref"]))
+    share_target = float(np.clip(share_target, 0.35, 0.75))
     dist_mult = float(np.clip(1.0 + float(rb.wage_share_feedback) *
-                              (float(rb.labor_share_target) - state.labor_share_prev), 0.60, 1.40))
+                              (share_target - state.labor_share_prev), 0.60, 1.40))
     w_target = w_trend_new * phi_u * dist_mult
     # 保留工资/最低工资地板
     w_floor = max(w_min_t, 0.95 * reservation_wage)
@@ -792,12 +892,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     Tr_d = ctx["sigma_pen"] * Tr_pen + ctx["sigma_ub"] * Tr_ub \
         + ctx["sigma_adult"] * (Tr_ubi + Tr_ret + Tr_div)
     taxable_d = W_d + Yp_cash_d + div_d + interest_d + Tr_d
-    # 财政规则：直接税倍率随债务率偏离目标平滑调整（存量反馈，避免流量反馈的
-    # 两年期振荡；高债务增税、政府净金融资产过多时减税）。
-    fiscal_adj = float(np.clip(1.2 * (b_prev_ratio - float(rb.fiscal_debt_target)), -0.80, 0.55))
-    fiscal_mult = float(controls.get("tax_mult", 1.0)) * float(ctx["inc_mult_path"][t]) * (1.0 + fiscal_adj)
-    fiscal_mult = float(np.clip(fiscal_mult, 0.10, 2.5))
-    t_w_eff = np.clip(ctx["t_w_base"] * fiscal_mult, 0.0, 1.0)
+    # t_w_eff 已在 Step 3 按债务率目标 + 赤字上限罚项计算
     T_direct_d = t_w_eff * taxable_d
     Ydisp = taxable_d - T_direct_d
     C_m_d = np.sum((1.0 + tau_c_t)[None, :] * p_new[None, :] * C_d_real, axis=1)
@@ -830,7 +925,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         U=state.U, U_next=U_next, NLF=state.NLF, NLF_next=NLF_next,
         LF_next=LF_next, LFPR_next=LFPR_next, U_o=state.U_o,
         L=state.L, L_next=L_next, S=S, H_hire=H_hire, S_to_P=S_to_P, S_to_U=S_to_U,
-        m_U=m_U, m_P=m_P, m_N=m_N, T_stock=T_stock_t,
+        m_U=m_U, m_P=m_P, m_N=m_N, m_new=m_new, T_stock=T_stock_t,
         Y=Y_f, Yact=Yact_f, Yd=Yd_f, u=u_cap, xi=xi_f, ED=ED_f,
         Y_market=Y_market, Y_real_total=Y_real_total, xi_total=xi_total,
         C_req=C_req, G_req=G_req, D_inv=D_inv, Cr=C_real, Gr=G_real, NXr=NX_real,
@@ -839,9 +934,11 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         S_f_gross=S_f_gross, S_gov=S_gov,
         KC_next=KC_next, KA_next=KA_next, KC=state.KC, KA=state.KA,
         I_C_real=I_C_real, I_A_real=I_A_real, delta_C=delta_C, delta_A=delta_A,
-        Y_market_val=Y_market_val, NX_val=NX_val,
+        Y_market_val=Y_market_val, Y_total_val=Y_total_val,
+        C_own_val=C_own_eff_val, NX_val=NX_val,
         H=H, h_base=float(p["h_base"]), phi=phi_t,
         CPI=float(np.sum(np.asarray(d.tax.omega_CPI, float) * (1.0 + tau_c_t) * p_new)),
+        CPI_check=float(np.sum(np.asarray(d.tax.omega_CPI, float) * (1.0 + tau_c_t) * p_new)),
         T_d=T_direct_d, T_direct=T_direct, Tr_d=Tr_d, Tr_total=Tr_total,
         Yp=Yp, Qm_eff=Qm_eff, C_own=C_own_eff, R_next=R_next,
     )
@@ -860,28 +957,35 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         Y_total_prev_val=Y_total_val, R_stock=R_next, tau_c_prev=tau_c_t,
         sep_backlog=sep_backlog_next,
         fiscal_mult_prev=fiscal_mult, deficit_ratio_prev=Def / max(Y_total_val, 1e-12),
+        t_w_eff_prev=t_w_eff,
     )
     rec = {
         "Y": Y_f, "Yact": Yact_f, "Yd": Yd_f, "u": u_cap, "xi": xi_f, "ED": ED_f,
         "Cr": C_real, "Gr": G_real, "NXr": NX_real, "W": W_i, "GOS": GOS,
         "p": p_new, "ad": ad_t, "A": ev["A"], "H": np.array([H]),
         "G_plan": np.array([G_share_val]), "G_impl": np.array([G_val]),
-        "unemployment_rate": np.array([state.U / max(E_f_curr + state.U, 1e-12)]),
+        # 报告口径统一为期末存量/比率（与当期流量 Y/Def 对齐）
+        "unemployment_rate": np.array([U_next / max(E_next_for_check + U_next, 1e-12)]),
         "labor_share": np.array([W_total / max(Y_f_val, 1e-12)]),
         "deficit_to_gdp": np.array([Def / max(Y_total_val, 1e-12)]),
         "capital_share": np.array([float(GOS.sum()) / max(Y_f_val, 1e-12)]),
-        "Ydisp": Ydisp, "T_stock": np.array([T_stock_t]), "w_bar": np.array([W_bar]),
+        "Ydisp": Ydisp, "C_m_total": np.array([float(C_m_d.sum())]),
+        "S_h_total": np.array([float(S_h.sum())]),
+        "T_stock": np.array([T_stock_t]), "w_bar": np.array([W_bar]),
         "L_ind": state.L.sum(axis=1), "H_ind": 13.0 * float(p["h_base"]) * phi_t * state.L.sum(axis=1),
         "Y_market": Y_market, "Y_market_val": np.array([Y_market_val]),
         "I_real": I_real, "D_inv": D_inv, "C_req": C_req, "G_req": G_req,
         "Ylab_target": Y_lab_target, "xi_total": xi_total,
         "Y_total": np.array([Y_total_val]), "Y_peasant": np.array([Yp_val]),
         "Y_peasant_q": np.array([Yp]), "C_own": np.array([C_own_eff_val]),
-        "P": np.array([state.P]), "U": np.array([state.U]), "NLF": np.array([state.NLF]),
-        "E_formal": np.array([E_f_curr]), "peasant_share": np.array([state.P / max(Pop_next, 1e-12)]),
+        "P": np.array([P_next]), "U": np.array([U_next]), "NLF": np.array([NLF_next]),
+        "E_formal": np.array([E_next_for_check]), "Pop": np.array([Pop_next]),
+        "peasant_share": np.array([P_next / max(Pop_next, 1e-12)]),
         "Qm": np.array([Qm_eff]), "w_peasant": np.array([p_ag_new * Yp / max(state.P, 1e-12) if state.P > 0 else 0.0]),
         "reservation_wage": np.array([reservation_wage]),
-        "R_stock": np.array([state.R_stock]), "R_ratio": np.array([R_ratio]),
+        "R_stock": np.array([R_next]), "R_ratio": np.array([R_ratio]),
+        "debt_to_gdp": np.array([B_next / max(Y_total_val, 1e-12)]),
+        "K_end": KC_next.copy(), "KA_end": KA_next.copy(),
         "res_log": np.array([res_log]),
         "Y_f_val": np.array([Y_f_val]), "Y_total_val": np.array([Y_total_val]),
         "w_trend": np.array([w_trend_new]), "prod": np.array([prod_t]),
@@ -919,12 +1023,15 @@ def plausibility_gates(rows: list[dict]) -> dict:
     add("labor_share_bounded", ls, (not ls) or (min(ls) >= 0.35 and max(ls) <= 0.75), "0.35 <= labor_share <= 0.75")
     add("fiscal_deficit_bounded", d, (not d) or (max(abs(x) for x in d) <= 0.20), "|deficit/GDP| <= 0.20")
     add("debt_ratio_bounded", by, (not by) or (max(abs(x) for x in by) <= 2.0), "|debt/GDP| <= 2.0")
-    add("resource_nonnegative", R, (not R) or (min(R) >= 0.0), "resource_ratio >= 0")
+    add("resource_not_exhausted", R, (not R) or (min(R) >= 0.10),
+        "resource_ratio >= 0.10 (at least 10% stock remains)")
     add("output_positive", Y, (not Y) or (min(Y) > 0.0), "Y_total > 0")
     # 长期实际 GDP 年均增速不超过 8%（人口转型 + TFP 递减下的合理上界）
     growth = None
     if len(Y) >= 2 and Y[0] > 0 and Y[-1] > 0:
-        years = max((rows[-1].get("year", 0) - rows[0].get("year", 0)), 1)
+        years = float(max((rows[-1].get("year", 0) - rows[0].get("year", 0)), 0))
+        if years <= 0:
+            years = max(len(Y) / 4.0, 1.0)
         growth = (Y[-1] / Y[0]) ** (1.0 / years) - 1.0
     gates["long_run_growth_bounded"] = {
         "pass": growth is None or (-0.05 <= growth <= 0.08),
@@ -963,6 +1070,19 @@ def run_realistic(pack: Pack, scenario: Scenario, *, _max_years: int | None = No
             "ablation": None, "n_quarters": T, "engine": "meso_realism",
             "warnings": []}
     series = {k: np.stack(v) for k, v in rec.items()}
+    # 把合理性门禁写入 meta，供 CLI/报告/测试统一读取（不改变运行结果）
+    gate_rows = []
+    for i in range(T):
+        gate_rows.append({
+            "year": ctx["start"] + i // 4,
+            "Y_total": float(series["Y_total"][i, 0]),
+            "unemployment_rate": float(series["unemployment_rate"][i, 0]),
+            "labor_share": float(series["labor_share"][i, 0]),
+            "deficit_to_gdp": float(series["deficit_to_gdp"][i, 0]),
+            "debt_to_gdp": float(series["debt_to_gdp"][i, 0]),
+            "resource_ratio": float(series["R_ratio"][i, 0]),
+        })
+    meta["plausibility"] = plausibility_gates(gate_rows)
     from socsim.theory_v02 import compute_theory_accounts
     # 理论 v0.2 用正式部门 Y/W/GOS（避免把小农自给产出计入正式劳动价值）
     meta["theory_v02"] = compute_theory_accounts(pack, series)

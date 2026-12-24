@@ -1,10 +1,12 @@
 """构建 packs/ussr_1922/pack.yaml —— 1922 年苏联建国时世界环境（粗颗粒历史锚点包）。
 
-基准年 1922（苏联成立年）。数据为粗颗粒 / C 级历史占位先验：
-- Maddison Project Database 2020：Former USSR 1922 GDP per capita = 974（2011 int$）
-- 1920/1926 苏联人口普查与 1926 年第一次全苏普查（1926: 147,027,915；城市 26,314,114）
-- 1922 年人口取约 141,000,000（1920–1926 趋势插值，C/B 级）
-- 就业与行业/职业结构：1920 年代苏联农业占主导的近似先验（C 级）
+基准年 1922（苏联成立年）。只使用 1922 年及之前的初始锚点/一般先验，不使用任何
+1922 年后的历史观测、事件或结果：
+- Maddison Project Database 2020：Former USSR 1922 GDP per capita = 974（2011 int$；
+  现代历史统计重建对 **1922 年起点** 的估计，非 1922 年后轨迹数据）
+- 1920 年人口约 136.8m（pre-1922 人口普查/估计），以一般 1.5%/年增长先验推到 1922：
+  约 141,000,000（C/B 级；不使用 1926 年普查）
+- 就业与行业/职业结构：1922 年农业占主导的粗颗粒历史先验（C 级）
 所有非官方数值均以 pack 参数/数据 C 级记录；详见 packs/ussr_1922/SOURCES.md。
 """
 from __future__ import annotations
@@ -48,7 +50,7 @@ OCCUPATIONS = [
 
 # ---- 1922 年宏观锚点（粗颗粒；来源见 SOURCES.md）
 GDP_PC_1922 = 974.0                 # 2011 int$ / 人 / 年（Maddison 2020，Former USSR）
-POP_1922 = 141_000_000.0            # 人（1920–1926 趋势插值，C/B）
+POP_1922 = 141_000_000.0            # 人（1920 年 136.8m × 1.5%/年×2 的一般增长先验，C/B）
 POP_16PLUS = 82_000_000.0           # 16+ 人口粗估（万人单位：8,200 万）
 EMPLOYED_1922 = 60_000_000.0        # 就业人数粗估（6,000 万）
 GDP_1922 = GDP_PC_1922 * POP_1922 / 1e8   # 亿元（2011 int$）/年
@@ -268,20 +270,27 @@ def build() -> dict:
             "peasant_labor_0": round(peasant_labor_0, 3),
             "peasant_land_alpha": PEASANT_LAND_ALPHA,
             "peasant_market_share_0": PEASANT_MARKET_SHARE_0,
-            "peasant_market_price_elasticity": 0.3,
+            "peasant_market_integration_gain": 0.20,
             "peasant_tfp_growth_initial_annual": PEASANT_TFP_GROWTH_0,
             "peasant_tfp_growth_floor_annual": 0.002,
             "peasant_tfp_growth_decay_years": 60.0,
             "peasant_income_weights": [0.18, 0.16, 0.14, 0.12, 0.10, 0.09, 0.08, 0.06, 0.04, 0.03],
             "peasant_absorption_mult": 1.25,
             "min_peasant_labor_share": 0.05,
+            "peasant_absorption_buffer": 0.10,
             "max_lfpr": 0.88,
             "migration_cost": 0.15,
             "migration_search_rate": 0.10,
             "max_hiring_rate_quarter": 0.02,
             "friction_sep_rate": 0.012,
+            # 自然失业/匹配摩擦：每季最多招聘失业池的 20%，保留约 3–5% 结构性失业
+            "max_unemployment_hiring_rate": 0.20,
             "formal_wage_share_0": FORMAL_WAGE_SHARE_0,
             "labor_share_target": 0.55,
+            # 内生分配目标（C 级理论先验）：城市化/刘易斯转折提高议价力 0.05；
+            # 失业率高于自然率时按 0.30 系数压低目标（产业后备军/分配冲突）。
+            "share_target_urban_gain": 0.05,
+            "share_target_unemployment_sensitivity": 0.30,
             "min_profit_share": 0.10,
             "wage_beta_u": 0.12,
             "wage_share_feedback": 0.8,
@@ -297,16 +306,23 @@ def build() -> dict:
             "pop_growth_initial_annual": POP_GROWTH_0,
             "pop_growth_floor_annual": 0.001,
             "pop_growth_decay_years": 60.0,
+            # 收入驱动的内生人口转型：人均产出越高，人口增速越快接近下限
+            "pop_growth_income_response": 0.80,
             "resource_stock_quarters": 30000.0,
             "resource_intensity": RESOURCE_INTENSITY,
             "resource_scarcity_elasticity": 0.08,
             "resource_efficiency_gain_annual": 0.02,
+            # 默认确定性核心（0）；不确定性/周期由 scripts/ensemble_ussr_1922.py 显式开启
+            "tfp_shock_sigma_annual": 0.0,
+            "tfp_shock_persistence": 0.80,
+            "investment_shock_sigma_annual": 0.0,
+            "investment_shock_persistence": 0.65,
             "investment_adjust_speed": 0.04,
             "max_investment_share": 0.40,
             "capacity_expansion_cap": 0.025,
             "fiscal_g_stabilizer": 0.50,
             "fiscal_debt_target": 0.20,
-            "fiscal_debt_feedback": 0.04,
+            "fiscal_debt_feedback": 1.20,
             "max_deficit_ratio": 0.10,
             "household_credit_limit": 0.20,
         },
@@ -319,9 +335,10 @@ def build() -> dict:
             "schema_version": 2,
             "description": (
                 "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.2，M2.5 二元经济）："
-                "人口约 1.41 亿、GDP 人均约 974 2011 国际元（Maddison 2020 Former USSR）、"
-                "总就业约 6,000 万（正式部门 1,863 万 + 小农家庭 4,137 万）；农业占主导；"
-                "所有结构/参数为 C 级历史占位或一般社会科学先验，非 1922 年后历史拟合。"
+                "人口约 1.41 亿（1920 年 1.368 亿 + 一般增长先验）、GDP 人均约 974 2011 国际元"
+                "（Maddison 2020 对 1922 起点的估计）、总就业约 6,000 万（正式部门 1,863 万 + "
+                "小农家庭 4,137 万）；农业占主导；所有结构/参数为 C 级历史占位或一般社会科学先验；"
+                "不使用任何 1922 年后历史观测/事件/结果。"
             ),
             "theory_commitment": "marxian_v1",
         },

@@ -155,21 +155,30 @@ class PackRealism(BaseModel):
     peasant_labor_0: float = Field(gt=0.0)
     peasant_land_alpha: float = Field(default=0.30, ge=0.0, le=0.8)
     peasant_market_share_0: float = Field(default=0.25, ge=0.0, le=1.0)
-    peasant_market_price_elasticity: float = Field(default=0.3, ge=0.0, le=2.0)
+    # 城市化/市场化提高小农销售份额（固定相对价格模型下不使用价格弹性）
+    peasant_market_integration_gain: float = Field(default=0.20, ge=0.0, le=0.6)
     peasant_tfp_growth_initial_annual: float = Field(default=0.015, ge=0.0, le=0.15)
     peasant_tfp_growth_floor_annual: float = Field(default=0.002, ge=0.0, le=0.15)
     peasant_tfp_growth_decay_years: float = Field(default=60.0, gt=0.0)
     peasant_income_weights: list[float]
     peasant_absorption_mult: float = Field(default=1.25, ge=1.0, le=2.0)
     min_peasant_labor_share: float = Field(default=0.05, ge=0.0, le=0.5)
+    # 残余小农吸收缓冲（占初始小农劳动力比例）：低于残余阈值后不再允许净回流
+    peasant_absorption_buffer: float = Field(default=0.10, ge=0.0, le=0.5)
     max_lfpr: float = Field(default=0.88, ge=0.3, le=0.98)
     migration_cost: float = Field(default=0.15, ge=0.0, le=1.0)
     migration_search_rate: float = Field(default=0.10, ge=0.0, le=1.0)
     max_hiring_rate_quarter: float = Field(default=0.02, gt=0.0, le=0.2)
     friction_sep_rate: float = Field(default=0.012, ge=0.0, le=0.1)
-    # 工资—生产率—分配冲突
+    # 每季最多招聘失业池的比例（<1 时产生自然失业/匹配摩擦；默认 1 = 原行为）
+    max_unemployment_hiring_rate: float = Field(default=1.0, gt=0.02, le=1.0)
+    # 工资—生产率—分配冲突（formal_wage_share_0 为建包期锚点，不参与运行时方程）
     formal_wage_share_0: float = Field(default=0.50, ge=0.05, le=0.95)
     labor_share_target: float = Field(default=0.55, ge=0.1, le=0.9)
+    # 内生分配目标：工业化/城市化提升劳动者议价力（刘易斯转折），失业上升则压低
+    # （马克思“产业后备军”）；默认 0 保持纯外生目标基线。
+    share_target_urban_gain: float = Field(default=0.0, ge=0.0, le=0.2)
+    share_target_unemployment_sensitivity: float = Field(default=0.0, ge=0.0, le=2.0)
     min_profit_share: float = Field(default=0.10, ge=0.0, le=0.5)
     wage_beta_u: float = Field(default=0.12, ge=0.0, le=1.0)
     wage_share_feedback: float = Field(default=0.8, ge=0.0, le=3.0)
@@ -186,17 +195,33 @@ class PackRealism(BaseModel):
     pop_growth_initial_annual: float = Field(default=0.015, ge=-0.05, le=0.10)
     pop_growth_floor_annual: float = Field(default=0.001, ge=-0.05, le=0.10)
     pop_growth_decay_years: float = Field(default=60.0, gt=0.0)
+    # >0 时改用收入驱动的内生人口转型（收入越高，人口增速越接近下限）；0 = 原时间路径
+    pop_growth_income_response: float = Field(default=0.0, ge=0.0, le=3.0)
     resource_stock_quarters: float = Field(default=400.0, gt=1.0)
     resource_intensity: list[float]
     resource_scarcity_elasticity: float = Field(default=0.08, ge=0.0, le=1.0)
     resource_efficiency_gain_annual: float = Field(default=0.02, ge=0.0, le=0.15)
+    # 可选随机冲击（默认 0 = 确定性基线；由 scenario.seed 驱动，不读取任何历史数据）
+    tfp_shock_sigma_annual: float = Field(default=0.0, ge=0.0, le=0.15)
+    tfp_shock_persistence: float = Field(default=0.80, ge=0.0, le=0.98)
+    investment_shock_sigma_annual: float = Field(default=0.0, ge=0.0, le=0.20)
+    investment_shock_persistence: float = Field(default=0.65, ge=0.0, le=0.98)
+    # 可选简单开放经济：出口/进口份额（基期均占 GDP 份额；相等时基期净出口为 0）
+    export_share_0: float = Field(default=0.0, ge=0.0, le=0.5)
+    import_share_0: float = Field(default=0.0, ge=0.0, le=0.5)
+    world_growth_annual: float = Field(default=0.02, ge=-0.05, le=0.10)
+    world_trade_shock_sigma_annual: float = Field(default=0.0, ge=0.0, le=0.20)
+    world_trade_shock_persistence: float = Field(default=0.70, ge=0.0, le=0.98)
     # 投资/财政
     investment_adjust_speed: float = Field(default=0.08, gt=0.0, le=1.0)
+    # 利润—投资（Goodwin/Kalecki）渠道：利润份额低 → 投资减少；默认 0 关闭
+    investment_profit_sensitivity: float = Field(default=0.0, ge=0.0, le=2.0)
+    profit_share_target: float = Field(default=0.50, ge=0.1, le=0.9)
     max_investment_share: float = Field(default=0.45, gt=0.0, le=1.0)
     capacity_expansion_cap: float = Field(default=0.12, ge=0.0, le=0.5)
     fiscal_g_stabilizer: float = Field(default=0.35, ge=0.0, le=2.0)
     fiscal_debt_target: float = Field(default=0.60, ge=0.0, le=2.0)
-    fiscal_debt_feedback: float = Field(default=0.04, ge=0.0, le=1.0)
+    fiscal_debt_feedback: float = Field(default=0.04, ge=0.0, le=2.0)
     max_deficit_ratio: float = Field(default=0.10, ge=0.0, le=0.5)
     # 消费/家庭
     household_credit_limit: float = Field(default=0.20, ge=0.0, le=2.0)
