@@ -11,7 +11,7 @@ import json
 import time
 import numpy as np
 
-from socsim.pack import load_pack
+from socsim.pack import load_pack, validate_pack, validate_scenario
 from socsim.schema import Scenario, Horizon
 from socsim.realism import (_initial_state_realism, _quarter_eval_realism,
                            plausibility_gates)
@@ -22,9 +22,11 @@ OUT = ROOT / "runs" / "ussr_1922_ensemble"
 
 def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
     pk = base_pack.model_copy(update={"data": base_pack.data.model_copy(update={"realism": rb})})
-    sc = Scenario.model_construct(
+    validate_pack(pk)
+    sc = Scenario(
         name=f"ensemble-{seed}", pack=pk.meta.name, seed=seed,
-        horizon=Horizon.model_construct(start_year=1922, years=years), cards=[])
+        horizon=Horizon(start_year=1922, years=years), cards=[])
+    validate_scenario(sc, pk, engine="meso")
     st, ctx = _initial_state_realism(pk, sc)
     rows = []
     peaks = []
@@ -127,6 +129,9 @@ def main() -> None:
                                       encoding="utf-8")
     print(json.dumps(summary["distribution"], ensure_ascii=False, indent=2))
     print("gate pass rate", summary["gates_pass_rate"])
+    if summary["gates_pass_rate"] < 1.0:
+        failed = [r["seed"] for r in results if not r["gates_all_pass"]]
+        raise SystemExit(f"ensemble paths failed plausibility gates: {failed}")
 
 
 if __name__ == "__main__":

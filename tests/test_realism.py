@@ -154,6 +154,10 @@ def test_realism_tax_cards_run_and_unsupported_cards_rejected():
         {"type": "policy.retraining", "annual_gdp_share": 0.01, "duration_quarters": 4,
          "distance_cut": 0.5, "match_gain": 0.5, "start_year": 1922},
         {"type": "tech.ai_progress", "capability_growth_annual": 0.1, "start_year": 1922},
+        {"type": "tech.exposure", "delta": 0.2, "start_year": 1922},
+        {"type": "tech.new_tasks", "annual_expansion": 0.1, "start_year": 1922},
+        {"type": "tech.complementarity", "kappa": 2.0, "start_year": 1922},
+        {"type": "policy.robot_tax", "rate": 0.1, "start_year": 1922},
     ]:
         sc = Scenario(name="bad", pack=pk.meta.name, seed=42,
                       horizon={"start_year": 1922, "years": 1}, cards=[bad])
@@ -188,3 +192,24 @@ def test_realism_wage_target_and_engel_structural_change():
     services = float(Yf[5:].sum()) / tot
     assert agri < 0.39  # 旧版 12 年约 0.41，新版约 0.35
     assert services > 0.375  # 旧版约 0.35，新版约 0.40
+
+
+def test_plausibility_gates_fail_on_empty_missing_or_nonfinite():
+    good = [
+        {"year": 1922, "Y_total": 100.0, "unemployment_rate": 0.05,
+         "labor_share": 0.50, "deficit_to_gdp": 0.0, "debt_to_gdp": 0.2,
+         "resource_ratio": 0.9},
+        {"year": 1923, "Y_total": 102.0, "unemployment_rate": 0.05,
+         "labor_share": 0.50, "deficit_to_gdp": 0.0, "debt_to_gdp": 0.2,
+         "resource_ratio": 0.9},
+    ]
+    assert plausibility_gates(good)["all_pass"] is True
+    # 空行 / 缺键 / NaN 都不能被当成“通过”
+    assert plausibility_gates([])["all_pass"] is False
+    assert plausibility_gates([{"year": 1922, "Y_total": 100.0}])["all_pass"] is False
+    bad_nan = [dict(r) for r in good]
+    bad_nan[0]["unemployment_rate"] = float("nan")
+    assert plausibility_gates(bad_nan)["all_pass"] is False
+    bad_missing = [dict(r) for r in good]
+    del bad_missing[1]["labor_share"]
+    assert plausibility_gates(bad_missing)["all_pass"] is False

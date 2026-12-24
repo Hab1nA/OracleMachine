@@ -11,7 +11,7 @@ import json
 import time
 import numpy as np
 
-from socsim.pack import load_pack
+from socsim.pack import load_pack, validate_pack, validate_scenario
 from socsim.schema import Scenario, Horizon
 from socsim.realism import (_initial_state_realism, _quarter_eval_realism,
                            plausibility_gates)
@@ -21,9 +21,11 @@ OUT = ROOT / "runs" / "ussr_1922_sensitivity"
 
 
 def run_variant(pk, years=40):
-    sc = Scenario.model_construct(
+    validate_pack(pk)
+    sc = Scenario(
         name="sensitivity", pack=pk.meta.name, seed=42,
-        horizon=Horizon.model_construct(start_year=1922, years=years), cards=[])
+        horizon=Horizon(start_year=1922, years=years), cards=[])
+    validate_scenario(sc, pk, engine="meso")
     st, ctx = _initial_state_realism(pk, sc)
     rows = []
     for t in range(ctx["T"]):
@@ -103,6 +105,9 @@ def main() -> None:
         "variants": results,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print("wrote", out_dir / "summary.json")
+    failed = [k for k, v in results.items() if not v.get("gates_all_pass")]
+    if failed:
+        raise SystemExit(f"sensitivity variants failed plausibility gates: {failed}")
 
 
 if __name__ == "__main__":

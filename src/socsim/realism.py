@@ -448,7 +448,10 @@ def _checks_realism(q: dict) -> list[Check]:
     checks.append(Check("I13", rel_residual(q["H"], 13.0 * q["h_base"] * q["phi"] * q["E_f"])))
     # I14: 消费价格楔子/税收/转移/资源（M2.5 固定相对价格，CPI=Σω(1+τ_c) 可 ≠1）
     r14 = max(
-        rel_residual(q["CPI"], q["CPI_check"]),
+        rel_residual(q["CPI"],
+                      float(np.sum(q["omega_CPI"] * (1.0 + q["tau_c"]) * q["p"]))),
+        # pack YAML 以 8 位小数保存权重，和与 1 的舍入误差允许 ≤1e-7
+        float(max(0.0, abs(float(np.sum(q["omega_CPI"])) - 1.0) - 1e-7)),
         float(max(0.0, -q["CPI"])),
         rel_residual(float(np.sum(q["T_d"])), q["T_direct"]),
         rel_residual(float(np.sum(q["Tr_d"])), q["Tr_total"]),
@@ -962,7 +965,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         C_own_val=C_own_eff_val, NX_val=NX_val,
         H=H, h_base=float(p["h_base"]), phi=phi_t,
         CPI=float(np.sum(np.asarray(d.tax.omega_CPI, float) * (1.0 + tau_c_t) * p_new)),
-        CPI_check=float(np.sum(np.asarray(d.tax.omega_CPI, float) * (1.0 + tau_c_t) * p_new)),
+        omega_CPI=np.asarray(d.tax.omega_CPI, float), tau_c=tau_c_t,
         T_d=T_direct_d, T_direct=T_direct, Tr_d=Tr_d, Tr_total=Tr_total,
         Yp=Yp, Qm_eff=Qm_eff, C_own=C_own_eff, R_next=R_next,
     )
@@ -1025,15 +1028,29 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
 def plausibility_gates(rows: list[dict]) -> dict:
     """对长程轨迹做社会科学/会计合理性门禁（不是对现实历史轨迹的拟合检验）。
 
+    严格性：空行、缺少必需指标、或任一值为 NaN/Inf 都判为失败（不能被空列表绕过）。
     返回 {name: {"pass": bool, "value": ..., "criterion": ...}}。
     """
     if not rows:
-        return {}
+        return {"all_pass": False, "error": {"pass": False, "value": None,
+                                              "criterion": "non-empty rows required"}}
+
     def _vals(*keys):
+        # 只有所有行都有同一指标键、且全部为有限数值时才返回；否则返回空 -> 门禁失败
         for k in keys:
-            if any(k in r for r in rows):
-                return [float(r[k]) for r in rows if k in r and np.isfinite(float(r[k]))]
+            if all(k in r for r in rows):
+                vals = []
+                for r in rows:
+                    try:
+                        v = float(r[k])
+                    except (TypeError, ValueError):
+                        return []
+                    if not np.isfinite(v):
+                        return []
+                    vals.append(v)
+                return vals
         return []
+
     u = _vals("unemployment_rate", "u")
     ls = _vals("labor_share", "ls")
     d = _vals("deficit_to_gdp", "defr")
@@ -1041,21 +1058,26 @@ def plausibility_gates(rows: list[dict]) -> dict:
     hd = _vals("household_debt_to_gdp")
     R = _vals("resource_ratio", "R")
     Y = _vals("Y_total", "Ytotal")
-    pop = _vals("pop", "Pop")
     gates = {}
+
     def add(name, vals, ok, crit):
         gates[name] = {"pass": bool(ok), "value": (None if not vals else
                       {"min": float(min(vals)), "max": float(max(vals)), "last": float(vals[-1])}),
                       "criterion": crit}
-    add("unemployment_bounded", u, (not u) or (min(u) >= 0 and max(u) <= 0.35), "0 <= u <= 0.35")
-    add("labor_share_bounded", ls, (not ls) or (min(ls) >= 0.35 and max(ls) <= 0.75), "0.35 <= labor_share <= 0.75")
-    add("fiscal_deficit_bounded", d, (not d) or (max(abs(x) for x in d) <= 0.20), "|deficit/GDP| <= 0.20")
-    add("debt_ratio_bounded", by, (not by) or (max(abs(x) for x in by) <= 2.0), "|debt/GDP| <= 2.0")
-    add("household_debt_bounded", hd, (not hd) or (min(hd) >= 0.0 and max(hd) <= 1.5),
+    def _in(vals, lo, hi):
+        return bool(vals) and min(vals) >= lo and max(vals) <= hi
+
+    add("unemployment_bounded", u, _in(u, 0.0, 0.35), "0 <= u <= 0.35")
+    add("labor_share_bounded", ls, _in(ls, 0.35, 0.75), "0.35 <= labor_share <= 0.75")
+    add("fiscal_deficit_bounded", d,
+        bool(d) and max(abs(x) for x in d) <= 0.20, "|deficit/GDP| <= 0.20")
+    add("debt_ratio_bounded", by,
+        bool(by) and max(abs(x) for x in by) <= 2.0, "|debt/GDP| <= 2.0")
+    add("household_debt_bounded", hd, (not hd) or _in(hd, 0.0, 1.5),
         "0 <= household_debt/GDP <= 1.5")
-    add("resource_not_exhausted", R, (not R) or (min(R) >= 0.10),
+    add("resource_not_exhausted", R, _in(R, 0.10, 1.0000001),
         "resource_ratio >= 0.10 (at least 10% stock remains)")
-    add("output_positive", Y, (not Y) or (min(Y) > 0.0), "Y_total > 0")
+    add("output_positive", Y, bool(Y) and min(Y) > 0.0, "Y_total > 0")
     # 长期实际 GDP 年均增速不超过 8%（人口转型 + TFP 递减下的合理上界）
     growth = None
     if len(Y) >= 2 and Y[0] > 0 and Y[-1] > 0:
@@ -1064,7 +1086,7 @@ def plausibility_gates(rows: list[dict]) -> dict:
             years = max(len(Y) / 4.0, 1.0)
         growth = (Y[-1] / Y[0]) ** (1.0 / years) - 1.0
     gates["long_run_growth_bounded"] = {
-        "pass": growth is None or (-0.05 <= growth <= 0.08),
+        "pass": growth is not None and (-0.05 <= growth <= 0.08),
         "value": growth, "criterion": "-5%/yr <= real GDP growth <= 8%/yr"}
     gates["all_pass"] = all(v.get("pass", False) for k, v in gates.items() if k != "all_pass")
     return gates
