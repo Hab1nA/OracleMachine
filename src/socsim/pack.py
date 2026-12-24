@@ -2,7 +2,8 @@ from __future__ import annotations
 from pathlib import Path
 import yaml
 from pydantic import ValidationError
-from socsim.schema import FREE_PARAMS, FIXED_SLICE, FIXED_M2, IMPLEMENTED_CARDS, Pack, Scenario
+from socsim.schema import (ALL_CARDS, FIXED_M2, FIXED_SLICE, FREE_PARAMS,
+                           IMPLEMENTED_CARDS, Pack, Scenario)
 
 
 class ScenarioValidationError(ValueError):
@@ -55,7 +56,7 @@ def validate_pack(pack: Pack) -> None:
     d = pack.data
     has_m2_data = any(getattr(d, name) is not None for name in
                       ("consumption", "investment", "tax", "deciles", "demography",
-                       "skill_distance", "markup", "industry_growth"))
+                       "skill_distance", "markup", "industry_growth", "io", "ownership"))
     is_m2 = pack.meta.schema_version >= 2 or has_m2_data
     allowed = set(FREE_PARAMS) | set(FIXED_SLICE) | (set(FIXED_M2) if is_m2 else set())
     unknown = sorted(set(pack.params) - allowed)
@@ -81,7 +82,7 @@ def validate_pack(pack: Pack) -> None:
                 errs.append(f"param {name} must be class=fixed")
         missing_blocks = [name for name in
                           ("consumption", "investment", "tax", "deciles", "demography",
-                           "skill_distance", "markup", "industry_growth")
+                           "skill_distance", "markup", "industry_growth", "io", "ownership")
                           if getattr(d, name) is None]
         if missing_blocks:
             errs.append(f"schema_version>=2 requires M2 data blocks: missing={missing_blocks}")
@@ -142,22 +143,31 @@ def load_scenario(path: Path) -> Scenario:
         raise ScenarioValidationError([str(e)]) from e
 
 
-def validate_scenario(scenario: Scenario, pack: Pack) -> list[str]:
-    """校验场景；错误一次性收集后 raise ScenarioValidationError；返回 warnings。"""
+def validate_scenario(scenario: Scenario, pack: Pack, engine: str = "slice") -> list[str]:
+    """校验场景；错误一次性收集后 raise ScenarioValidationError；返回 warnings。
+    engine='slice' 仅允许 policy.gov_spending；engine='meso' 允许全部 15 类卡。"""
     errs: list[str] = []
     warns: list[str] = []
+    allowed_cards = IMPLEMENTED_CARDS if engine == "slice" else ALL_CARDS
     if scenario.pack != pack.meta.name:
         errs.append(f"scenario.pack={scenario.pack!r} does not match pack.meta.name={pack.meta.name!r}")
     start = scenario.horizon.start_year
     end = start + scenario.horizon.years
     if scenario.horizon.years > 20:
         warns.append(f"horizon {scenario.horizon.years} years > 20: 中心标定以 60 季为视界（spec §4.4.6）")
+    t_w_max = max(pack.data.tax.t_w) if pack.data.tax is not None else 0.0
 
     def _check_cards(cards, where: str) -> None:
         for k, c in enumerate(cards):
             ctype = getattr(c, "type", "?")
-            if ctype not in IMPLEMENTED_CARDS:
-                errs.append(f"{where}.cards[{k}] type={ctype} 未实现（M6 前仅支持 policy.gov_spending）")
+            if ctype not in allowed_cards:
+                errs.append(f"{where}.cards[{k}] type={ctype} 未实现（{engine} 引擎不支持）")
+            if engine == "meso":
+                if ctype == "policy.income_tax" and t_w_max * float(c.multiplier) > 1.0 + 1e-9:
+                    errs.append(f"{where}.cards[{k}] policy.income_tax multiplier={c.multiplier} 使 t_w 超过 1（max t_w={t_w_max}）")
+                if ctype == "tech.ai_progress":
+                    if getattr(c, "cost_decline_annual", 0.0) == 0.0 and getattr(c, "capability_growth_annual", 0.0) == 0.0:
+                        errs.append(f"{where}.cards[{k}] 至少给 cost_decline_annual / capability_growth_annual 之一")
             sy = getattr(c, "start_year", None)
             if sy is not None and not (start <= sy < end):
                 errs.append(f"{where}.cards[{k}] start_year={sy} 超出 horizon [{start}, {end})")

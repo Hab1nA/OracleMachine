@@ -64,7 +64,7 @@ def test_v1_pack_without_m2_still_validates():
     raw = yaml.safe_load(Path("packs/mini_slice/pack.yaml").read_text(encoding="utf-8"))
     raw["meta"]["schema_version"] = 1
     for key in ("consumption", "investment", "tax", "deciles", "demography",
-                "skill_distance", "markup", "industry_growth"):
+                "skill_distance", "markup", "industry_growth", "io", "ownership"):
         raw["data"].pop(key, None)
     from socsim.schema import FIXED_M2
     for k in FIXED_M2:

@@ -27,7 +27,8 @@ def evaluate_meso(grid: Grid, base: CalibratedBase, p: dict[str, float],
                   L: np.ndarray, KC: np.ndarray, KA: np.ndarray, theta: float,
                   ad_prev: np.ndarray, alpha: np.ndarray, t: int = 0,
                   phi: float = 1.0, x: np.ndarray | None = None,
-                  g_i: np.ndarray | None = None, sw: SwitchState = SwitchState()) -> dict[str, np.ndarray]:
+                  g_i: np.ndarray | None = None, kappa: np.ndarray | None = None,
+                  sw: SwitchState = SwitchState()) -> dict[str, np.ndarray]:
     """M2 生产块（式 1–6）：在 evaluate 基础上加入 φ、动态暴露度 x、α(t)、g_i·t。"""
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         L = np.asarray(L, float)
@@ -65,7 +66,8 @@ def evaluate_meso(grid: Grid, base: CalibratedBase, p: dict[str, float],
         u_F = ces(np.stack([u_KC, u_Z], axis=-1),
                   np.stack([base.psi, 1.0 - base.psi], axis=-1), float(p["kappa"]))
         gi = np.zeros(len(grid.industries)) if g_i is None else np.asarray(g_i, float)
-        complement = float(p["kappa_comp"]) * (np.asarray(ad_prev, float) - base.ad0) if sw.complementarity else 0.0
+        kv = np.full(len(grid.industries), float(p["kappa_comp"])) if kappa is None else np.asarray(kappa, float)
+        complement = kv * (np.asarray(ad_prev, float) - base.ad0) if sw.complementarity else np.zeros_like(gi)
         A = np.exp(gi * t + complement)
         if not sw.substitution:
             A = np.ones_like(u_F)  # M1 消融约定：关闭替代同时冻结互补项

@@ -348,6 +348,8 @@ def build() -> dict:
         "skill_distance": [[round(v, 6) for v in row] for row in skill_distance],
         "markup": [0.0] * ni,
         "industry_growth": [FIXED_PARAMS["g_w"]["value"]] * ni,
+        "io": {"A": [[round(0.2 * float(va_share[i]), 8) for _ in range(ni)] for i in range(ni)]},
+        "ownership": {"state": [0.25] * ni, "private": [0.65] * ni, "foreign": [0.10] * ni},
     }
 
     # ---- 6) 组装

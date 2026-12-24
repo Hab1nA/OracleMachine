@@ -38,6 +38,19 @@
   {% else %}<p class="muted">无 value_choice 参数。</p>{% endif %}
   <p class="muted">{{ theory.definitions }}</p>
   <p class="muted">{{ theory.scope_note }}</p>
+  {% if theory.v02 and theory.v02.available %}
+  <h3>理论 v0.2：劳动价值与阶级/所有权账（C 级占位）</h3>
+  <table id="theory-v02">
+    <tr><th>量</th><th>值</th></tr>
+    <tr><td>总劳动时间 H（万小时/季）</td><td>{{ '%.6g'|format(theory.v02.labor_hours_total) }}</td></tr>
+    <tr><td>必要劳动时间</td><td>{{ '%.6g'|format(theory.v02.necessary_labor_time) }}</td></tr>
+    <tr><td>剩余劳动时间</td><td>{{ '%.6g'|format(theory.v02.surplus_labor_time) }}</td></tr>
+    <tr><td>剥削率 s/v（代理）</td><td>{% if theory.v02.exploitation_rate is not none %}{{ '%.4g'|format(theory.v02.exploitation_rate) }}{% else %}—{% endif %}</td></tr>
+    <tr><td>资本收入：国有 / 私营 / 外资</td><td>{{ '%.6g'|format(theory.v02.capital_income_by_ownership.state) }} / {{ '%.6g'|format(theory.v02.capital_income_by_ownership.private) }} / {{ '%.6g'|format(theory.v02.capital_income_by_ownership.foreign) }}</td></tr>
+  </table>
+  <p class="muted">{{ theory.v02.definitions }}</p>
+  <p class="muted">{{ theory.v02.caveats }}</p>
+  {% endif %}
 </div>
 {% endif %}
 {% if replay %}

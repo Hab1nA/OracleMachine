@@ -4,16 +4,16 @@
 
 > **定位**：`socsim` 是**条件情景算术**，不是预测机器，也不输出“发现”式结论。它只回答：“**在显式假设 A 下**，政策/技术 P 的条件推演长什么样、对哪些假设敏感、哪些机制在起作用。” 账平 ≠ 模型正确；未做外部验证；不可外推。
 
-## 当前状态：M0 + M1 + M1.5（证据与语义层）+ M2a（中观内核最小可用版）已完成
+## 当前状态：M0 + M1 + M1.5（证据与语义层）+ M2（中观内核）已完成
 
 | 里程碑 | 内容 | 状态 |
 |---|---|---|
 | **M0** 脚手架 + 数据可行性 | 项目骨架 / CLI 骨架；参数 schema（四类 registry、`free` 恰好 19 个、15 类卡片模型）；场景校验（错误一次列全、退出码 2）；mini_slice 参数包 + 3 个示例场景；数据可行性工具（IPF 合成、五等分→十等分参数化拟合、暴露度覆盖率、验收阈值）；数据清单模板 | ✅ |
 | **M1** 垂直切片（3 行业 × 6 职业组） | 归一化嵌套 CES 生产函数（σ_L / ρ / σ / κ）、`ad`（AI 要素份额，E 束成本份额）、滞后 `ad` 的 TFP 互补项；**基期闭式校准**（权重 = 基期成本份额）+ 基期 KKT 校验（<1e-5）；切片配给与规则 R（无投资）；切片需求（`C` 残差导出、`NX`/`G` 份额、`policy.gov_spending` 卡）；会计恒等式 **I3 / I4 / I10 / I12** 每季断言（相对残差 <1e-8，超限即抛 `InvariantViolation`）；切片 runner（确定性、`config_hash` 覆盖完整 pack+scenario）；`socsim run` 产出 parquet / `resolved_config.json` / `report.html`；消融钩子——通道 1「替代」（`ω→0` + 冻结 TFP 互补项），`T / A_k / I = T − A_k`；最小自包含 HTML 报告（内嵌 JSON、数据绑定、离线、转义防注入）；60 季性能实测约 11 ms；M1 门禁记录见 [`docs/m1_gate.md`](docs/m1_gate.md) | ✅ |
-| **M1.5** 证据与语义层 | 历史观测契约 `ObservationSet` + `socsim replay`（基期锚点回放、calibration/holdout 分离、pending 指标不比较）；政策卡 `implementation: {realization_rate, lag_quarters}`（执行约束，η^impl 不等于配给 ξ）；`theory_commitment` + `h_base` 劳动时间账 + `value_choice` 报告节；消融新增「互补-生产率」通道；`socsim proposal validate` 模型提案校验入口 + `resolved_config.json` 运行清单。**仍为 M1 切片**：动态历史事件回放待 M2 | ✅ |
-| **M2a** 中观内核最小可用版 | `pack schema_version=2` + M2 data 块（`consumption`/`investment`/`tax`/`deciles`/`demography`/`skill_distance`/`markup`/`industry_growth`）+ 24 个 M2 固定标量；新 [meso.py](src/socsim/meso.py)：技术块（θ/q_A/α(t)/g_i）、生产与规则 R（投资回写/`r'_j`）、联合成本最小化求解器（[cost.py](src/socsim/mechanisms/cost.py)，SLSQP+基期权重 KKT 校准）、工资/价格、简化劳动市场（参与/匹配/流动）、分位账本+LES、税收/转移/债务与 I1–I14（I9 除外）断言；`socsim run --engine meso` / `socsim replay --engine meso`；中国 2024 回放可比较失业率（5.15% vs 5.1%）。**未完成项见下**：长期 K* 仍为比例近似、劳动流/再培训为简化版、仅 `policy.gov_spending` 生效、无融资固定点、未做 6 通道消融与稳定性门禁 | ✅（M2a） |
+| **M1.5** 证据与语义层 | 历史观测契约 `ObservationSet` + `socsim replay`（calibration/holdout 分离、pending/active 指标、季度/年度期间对齐）；政策卡 `implementation: {realization_rate, lag_quarters}`；`theory_commitment` + `h_base` 劳动时间账 + `value_choice` 报告节；消融「互补-生产率」通道；`socsim proposal validate` + 运行清单 | ✅ |
+| **M2** 中观内核（全网格 10×12） | `pack schema_version=2` + M2 data（`consumption`/`investment`/`tax`/`deciles`/`demography`/`skill_distance`/`markup`/`industry_growth`/`io`/`ownership`）+ 24 个 M2 固定标量；[meso.py](src/socsim/meso.py)：技术块（θ/q_A/α(t)/g_i/κ_i/ν_i/x_t）、生产与完整规则 R（投资回写/`r'_j`/分位消费缩放）、短长期联合成本最小化（[cost.py](src/socsim/mechanisms/cost.py)，SLSQP + 多初值 + 基期 KKT）、价格/工资、完整劳动市场（三源候选池/技能距离/再培训/I2 流量）、确定性分位账本 + LES、税收/转移/债务 + 整季融资固定点（tax/cut/mixed）与 earmark；全部 15 类场景卡（[meso_policy.py](src/socsim/meso_policy.py)）；6 通道消融 + Shapley（[ablation.py](src/socsim/ablation.py)）；I1–I14（I9 除外）每季断言与中性基线稳定性/性能门禁；理论 v0.2 劳动价值/剩余价值率/阶级所有权账（[theory_v02.py](src/socsim/theory_v02.py)）；LLM 提案生成器（[llm_proposal.py](src/socsim/llm_proposal.py) + `scripts/propose_with_llm.py`）；`socsim run/replay --engine meso`；中国 2024 回放 calibration 14 条全部比较（平均相对误差 ~0.17%），失业率 5.14% vs 5.1% | ✅ |
 
-**测试**：`uv run pytest -q` → **130 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；切片数值为示意（非官方）；`h_base`（中国包 44h/周、mini_slice 示意 40h/周）为 C 级测量选择先验（非官方统计）。升级提示：pack 现需包含 `h_base` 固定参数；M2 数据块为 C 级占位（非官方校准）。
+**测试**：`uv run pytest -q` → **170 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；M2 数值以 C 级占位数据（io/ownership/分位表/消费投资参数等）初始化，非官方校准；`h_base` 中国包 44h/周、mini_slice 40h/周，为 C 级测量选择先验。升级提示：pack 现需包含 `h_base` 与 M2 data 块。
 
 ## 快速开始
 
@@ -48,10 +48,13 @@ uv run socsim run scenarios/examples/04_china_gov_spending.yaml -o runs/china_go
 # 执行约束演示（实现率 0.5 + 2 季滞后）
 uv run socsim run scenarios/examples/05_china_gov_spending_impl.yaml -o runs/china_gov_impl
 
-# M2a 中观内核（动态价格/工资/劳动/财政/分位账本）；默认仍为 M1 切片
+# M2 中观内核（动态价格/工资/劳动/财政/分位账本）；默认仍为 M1 切片
 uv run socsim run scenarios/examples/00_slice_baseline.yaml --engine meso -o runs/meso_demo
+uv run socsim run scenarios/examples/06_china_replay_2024.yaml --engine meso -o runs/meso_china
 uv run socsim replay --engine meso scenarios/examples/06_china_replay_2024.yaml \
   packs/china_coarse/history/2024_base.yaml -o runs/replay_meso_demo
+# LLM 提案草稿（--dry-run 只打印 prompt；需要 SOCSIM_LLM_BASE/KEY/MODEL 才调用网络）
+uv run python scripts/propose_with_llm.py china_coarse parameter sigma --dry-run
 ```
 
 ## 中国粗颗粒参数包（`packs/china_coarse/`）
@@ -62,7 +65,7 @@ uv run socsim replay --engine meso scenarios/examples/06_china_replay_2024.yaml 
 - `packs/china_coarse/SOURCES.md`：每个锚点的来源、口径、推导步骤与已知限制。
 - 锚点（基准年 2024）：就业**结构**取 2020 七普长表样本占比（行业大类 4-4、职业中类 4-6），总量按 2024 年全国就业 73,439 万缩放，经 **IPF** 合成 10×12 就业矩阵；行业工资取 2024 城镇非私营分行业平均工资（表 4-12）并交叉职业溢价，整体缩放使总工资 = 52%×GDP（劳动报酬份额锚）；Y0 = 分行业增加值份额（2023 表 3-6）× 2024 GDP/4、K^C 由“劳动份额 52%”反解；政府消费 16.63%、净出口 2.84%（支出法 GDP 表 3-10/3-11）；AI 暴露度为文献代理（Frey–Osborne + Eloundou 等权平均 × 行业调制，C 级先验）。
 - 用它跑切片得到：基期 ΣY0 = 337,271 亿元/季（= 134.9 万亿元/年，与 2024 GDP 对齐）、u=1、ξ=1；`+5pp 政府购买`时首季约 1.69 万亿元/季需求落空（`ED`），政府购买实现额 < 计划额。
-- **注意**：这是“锚点包”不是官方校准；默认内核仍是 M1 切片（固定价格/工资/就业/资本），`--engine meso` 可运行 M2a 中观最小可用版（动态价格/工资/劳动/财政/分位账本），但 M2 完整门禁（联合长期 K*、完整劳动流、融资固定点、6 通道消融、稳定性）尚未全部通过。
+- **注意**：这是“锚点包”不是官方校准；默认内核仍是 M1 切片（固定价格/工资/就业/资本），`--engine meso` 运行 M2 中观内核（动态价格/工资/劳动/财政/分位账本、全部 15 类卡、融资固定点与消融）。M2 数据块（含 io/ownership/分位表等）为 C 级占位先验，正式标定见 M4 路线。
 
 ## 场景卡（M1 支持范围）
 
@@ -80,9 +83,9 @@ cards:
       lag_quarters: 2                        # [0,8] 延迟季度（默认 0）
 ```
 
-- 同字段多卡：按出现顺序**后者覆盖前者**（last-wins；当前实现尚未写覆盖日志，M6 补）。
-- CLI 退出码：`0` 成功；`2` 校验失败（坏 YAML / schema / 未知参数 / 未实现卡片 / 越界等，一次列全）；`3` 运行期不变式失败（`InvariantViolation`）；`4` 内部错误。
-- **M1 仅实现 `policy.gov_spending` 的行为**；其余 14 类卡片已建 schema，`validate` 会报“M6 前未实现”；`counterfactuals` 同样报未实现；`packs/china_coarse/pack.yaml` 已存在（锚点包 v0.1，非官方校准；完整填数与标定属 M4）。
+- 同字段多卡：按出现顺序**后者覆盖前者**（last-wins）；M2 引擎按卡片的 `implementation.lag_quarters` 做季度级激活。
+- CLI 退出码：`0` 成功；`2` 校验失败（坏 YAML / schema / 未知参数 / 越界等，一次列全）；`3` 运行期不变式失败（`InvariantViolation`）；`4` 内部错误。
+- 引擎：`--engine slice`（默认 M1 切片，仅实现 `policy.gov_spending`）；`--engine meso`（M2 中观内核，实现全部 15 类卡片、融资固定点与 earmark）。`validate --engine meso` 校验 M2 场景。`packs/china_coarse/pack.yaml` 为锚点包 v0.2（含 M2 data 块，非官方校准；正式标定见 M4 路线）。
 
 ## 目录结构
 
@@ -91,32 +94,37 @@ packs/
   mini_slice/pack.yaml              # M1 切片参数包（3 行业 × 6 职业组，示意数值）
   china_coarse/pack.yaml            # 中国粗颗粒参数包 v0.2（10 行业 × 12 职业组，含 M2 data 块；锚点见 SOURCES.md）
   china_coarse/SOURCES.md           # 来源 / 推导 / 限制
-  china_coarse/history/2024_base.yaml # 2024 基期锚点观测（calibration）+ 失业率 holdout（pending）
+  china_coarse/history/2024_base.yaml # 2024 基期锚点观测（calibration）+ 失业率 holdout（active，M1 自动降级 pending_model）
   china_coarse/fixtures/*.yaml      # M0 数据可行性工具 fixtures（示意数据，非官方）
 scenarios/examples/*.yaml           # 示例场景（切片 3 个 + 中国包 4 个）
-scripts/build_china_pack.py         # 中国粗颗粒包建包脚本（IPF / 工资 / 暴露度 / 资本 / 参数）
+scripts/build_china_pack.py         # 中国粗颗粒包建包脚本（IPF / 工资 / 暴露度 / 资本 / M2 数据）
+scripts/propose_with_llm.py         # LLM 提案生成器 CLI（OpenAI-compatible；不进入运行回路）
 src/socsim/
-  schema.py                         # 四类参数 registry / 15 类卡片 / Scenario / Horizon
-  pack.py                           # 加载 / 校验 / 频率换算 / 覆盖规则
+  schema.py                         # 四类参数 registry / 15 类卡片 / PackData（含 M2/IO/所有权）
+  pack.py                           # 加载 / 校验 / 频率换算 / 引擎相关卡片校验
   cells.py                          # Grid / CalibratedBase / 基期闭式校准
-  mechanisms/production.py          # 归一化 CES / ad / TFP / Y^act / 切片配给(规则 R)
+  mechanisms/production.py          # 归一化 CES / ad / TFP / Y^act / 切片配给(规则 R) / evaluate_meso
   mechanisms/demand.py              # 切片需求（C 残差 / NX / G / gov_spending 卡）
+  mechanisms/cost.py                # M2 短期/长期联合成本最小化求解器（SLSQP，多初值）
   accounting.py                     # I3 / I4 / I10 / I12 断言（相对残差 1e-8）
   runner.py                         # 切片 runner（确定性 / config_hash / 序列记录）
-  meso.py                           # M2a 中观内核 runner（技术/生产/规则 R/劳动/价格/财政/分位）
-  mechanisms/cost.py                # M2 联合成本最小化求解器（SLSQP，多初值）
-  ablation.py                       # 消融钩子（替代 / 互补-生产率）
+  meso.py                           # M2 中观内核（技术/生产/规则 R/劳动/价格/财政/分位/融资/消融）
+  meso_policy.py                    # M2 全部 15 类卡片 → 逐季参数路径解析
+  ablation.py                       # 消融钩子（替代/互补）与 M2 6 通道消融 + Shapley
   replay.py                         # 历史观测契约 / 回放比对 / 指标 extractor
   proposal.py                       # 模型提案 schema / 受校验入口（不执行）
+  llm_proposal.py                   # LLM 提案 prompt/调用/解析（OpenAI-compatible）
+  theory_v02.py                     # 理论 v0.2 劳动价值/剩余价值率/阶级所有权账
   datafeas.py                       # IPF / 十等分拟合 / 暴露度覆盖率 / 验收阈值
   report/                           # build.py + template.html.j2（自包含离线 HTML）
   cli.py                            # socsim validate / run / replay / proposal
-tests/                              # 130 个测试（pytest）
+tests/                              # 170 个测试（pytest）
 docs/
   superpowers/specs/2026-12-21-social-simulator-design.md   # 设计文档 v0.4.2
   superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md   # M0+M1 实施计划（14 任务）
   data_inventory.md                 # M0 数据清单（来源 / 年份 / 状态 / 等级）
   m1_gate.md                        # M1 门禁记录与性能实测
+  m2_gate.md                        # M2 门禁记录与性能实测
 ```
 
 ## 文档
@@ -125,28 +133,27 @@ docs/
   - 核心约定：全实际量模型（无名义量/货币/通胀）；恒等式相对残差 <1e-8；独立消融反事实 + 显式交互项；校准 = 闭式基期成本份额；参数四类 registry；先验带与“先验内稳定性”而非点预测。
 - **M0+M1 实施计划**：[`docs/superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md`](docs/superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md)
 - **M1 门禁记录**：[`docs/m1_gate.md`](docs/m1_gate.md)
+- **M2 门禁记录**：[`docs/m2_gate.md`](docs/m2_gate.md)
 
-## 已知边界与限制（M1 / M1.5 阶段）
+## 已知边界与模型约定（M2 阶段）
 
-- 切片固定 `p≡1`、固定工资/就业/资本；成本最小化、工资、劳动市场、财政、分位账本、微观采样人口层、不确定性（LHS/PRCC）、完整 10×12 网格等均属后续里程碑（M2–M5）。
-- 仅 `policy.gov_spending` 卡可运行；其余卡片与 `counterfactuals` 会在 `validate` 阶段报“未实现”。`implementation` 字段目前只被 `policy.gov_spending` 消费（η^impl，区别于供给配给实现率 ξ）。
-- 历史回放 v0 只覆盖基期锚点复现（`calibration`）；`holdout` 失业率标 `model_support: pending`、不参与比较；动态历史事件回放需要 M2 的价格/工资/就业/财政机制与年度快照包。
-- 理论承诺 v0.1 只输出 `theory_commitment`、`value_choice` 标签、`h_base` 劳动时间账和劳动/资本收入份额；`capital_share = GOS/Y` **不是剥削率**；劳动价值/转形、剩余价值率、阶级/所有权拆分待 IO 价格与所有权数据（theory v0.2）。
-- `socsim proposal validate` 只校验提案 schema 与目标 registry，不执行、不合并；LLM 生成入口不在核心运行回路。
-- **M2a 已知简化**：`run_meso` 的长期 `K*` 目标按产出比例近似（尚未做长期联合成本最小化）；劳动市场为守恒简化版（匹配按空缺比例，无技能距离/三源份额/再培训/完整 I2 流量表）；初始直接税表有内部标定乘子（使基期 LES 消费匹配 C0）；仅 `policy.gov_spending` 生效、无融资固定点（tax/cut/mixed）与 6 通道消融；尚未做 M2 稳定性/性能门禁，`--engine meso` 60 季成本求解明显慢于 100 ms 目标。完整 M2 需继续补齐（见路线图）。
-- 切片数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录了官方来源与待取数状态；`h_base` 为中国包 44h/周 / mini_slice 40h/周，属 C 级测量选择先验。
+- **参考模型**：全实际量（无名义量/货币/通胀/金融）；无中间投入 IO 最终需求联动、无贸易/汇率/全球价值链、无家庭资产负债表与财富动态、无迁移/老龄化内生、无企业异质性；微观采样人口层属 M3，LHS/MC/PRCC 属 M5。这些是模型边界与后验扩展方向。
+- **M1 切片**：固定 `p≡1`、固定工资/就业/资本；仅 `policy.gov_spending`。**M2 引擎**：动态价格/工资/就业/资本/财政/分位账本，全部 15 类卡片、融资固定点与 earmark、6 通道消融与 Shapley。
+- **回放**：`socsim replay` 支持 slice/meso 两引擎、年度/季度期间对齐、calibration/holdout 分离；`active` 指标在缺少对应序列时降级为 `pending_model`。中国 2024 回放 calibration 14 条均比较（平均相对误差 ~0.17%），2024 失业率模型 ~5.14% vs 观测 5.1%。
+- **理论承诺**：`theory_commitment` + `value_choice` 标签 + `h_base` 劳动时间账；M2 另输出 theory v0.2 劳动价值 `(I−A^T)^{-1}l`、必要/剩余劳动时间、剥削率代理、资本收入按国有/私营/外资归属性拆分；`io.A/ownership` 为 C 级占位先验，**不是官方投入产出表或所有权统计**；`capital_share=GOS/Y` 不是剥削率。
+- **模型数值**：M2 的 `deciles/demography/skill_distance/markup/industry_growth/io/ownership` 与多数固定标量为 C 级占位/先验；M2 基期闭合用内部税收标化倍率与有效储蓄率使 `Def0=0` 且 LES 消费=C0（不改变 pack 原始锚点记录）；`g^w/s_bar/ret/nx_share/pen_t` 为价值/标定选择（`value_choice`）。
+- **提案与 LLM**：`socsim proposal validate` 只校验提案 schema 与目标 registry，不执行、不合并；`scripts/propose_with_llm.py` 通过环境变量调用 OpenAI-compatible 接口并强制走同一校验，LLM 不进入运行/核算回路。
+- **性能**：M2 中性 mini 60 季实测约 56 ms（`tests/test_meso_stability.py` 打印）；含政策冲击/中国 10×12 联合成本求解的耗时随求解次数增加，实测记录在测试与 CI 输出中。切片 60 季约 11 ms。
+- 切片/占位数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录官方来源与状态；`h_base` 为中国包 44h/周 / mini_slice 40h/周，属 C 级测量选择先验。
 
-## 路线图（M2–M7，同一份设计文档）
+## 路线图（已完成 M2；后续里程碑）
 
-- **M1.5（已完成）**：历史观测契约与 `socsim replay`（基期锚点 + holdout/pending 分离）；`implementation`（realization_rate / lag_quarters）执行约束；`theory_commitment` / `h_base` 劳动时间账 / `value_choice` 报告节；互补-生产率消融通道；`socsim proposal validate` 与运行清单。动态历史事件回放随 M2 接入。
-- **M2a（已完成最小可用版）**：M2 pack data 块 + meso runner：技术块、生产/规则 R、短跑联合成本最小化（`cost.py`）、价格/工资、简化劳动市场、分位账本/LES、财政与 I1–I14（I9 除外）断言；`--engine meso` 可从 2024 回放比较失业率。
-- **M2（完整中观内核）**：在 M2a 基础上补齐长期联合成本最小化（`K*`）、完整劳动市场（三源候选池/技能距离/再培训/完整 I2 流量/再培训年龄带）、全部政策卡与整季融资固定点（tax/cut/mixed/earmark）、6 通道消融与 Shapley、M2 稳定性/性能门禁。
+- **已完成**：M0（脚手架/数据可行性）、M1（垂直切片）、M1.5（证据与语义层）、M2（中观内核：长短期联合成本最小化、完整劳动市场/再培训、全部 15 类卡与融资固定点/earmark、6 通道消融+Shapley、稳定性/性能门禁、理论 v0.2、LLM 提案生成器）。
 - **M3 微观配额采样层**：先 1 后余数配额、层内 raking 权重、整数事件、空层补充与重定龄、末位保护、固定 N、抽样噪声、I9 门禁。
-- **M4 参数包与校准**：`china_coarse` 填数、`g^w` 与中心值标定（中性 `Def/Y=0`）、留出对照、反演一致性/唯一性、体检。
-- **M5 不确定性、稳定性与追踪**：LHS/MC（meso-only, 400）、PRCC+bootstrap、结构网格、方向测试、稳定性硬门禁、依赖追踪、MC 预算硬门禁。
-- **M6 场景 DSL 完整 + 示例**：15 类卡全实现、`counterfactuals`、sanity 指标、`uncertainty: keep` / `monte_carlo` / `scope` 等 DSL 全集、17+ 示例。
-- **M7 报告、CLI 与收尾**：0–9 节完整报告、数据字典、局限卡、数据绑定/离线/交互测试、README、性能定稿、端到端回归。
-- **M0/M1 终审遗留（deferred minors → M2/M4/M6 处理）**：DSL 全集字段（`uncertainty: keep`、`monte_carlo`、`scope`、`instrument` 约束等）；季度编码 `year*4+q` 与 checks 0-based 标签统一；`datafeas` 拟合健壮性（`res.success`、偏斜输入）；CLI 写工件阶段异常映射（4）；顶层非字符串键 YAML；`eta=1` 零值边界等。
+- **M4 参数包与校准**：`china_coarse` 正式填数、`g^w` 与中心值标定、留出对照、反演一致性/唯一性、体检。
+- **M5 不确定性、稳定性与追踪**：LHS/MC（meso-only, 400）、PRCC+bootstrap、结构网格、方向测试、依赖追踪、MC 预算硬门禁。
+- **M6 场景 DSL 完整 + 示例**：`counterfactuals`、`uncertainty: keep` / `monte_carlo` / `scope` 等 DSL 全集、更多示例。
+- **M7 报告、CLI 与收尾**：0–9 节完整报告、数据字典、局限卡、数据绑定/离线/交互测试、端到端回归。
 
 ## 开发约定
 

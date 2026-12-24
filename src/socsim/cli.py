@@ -9,6 +9,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_validate = sub.add_parser("validate", help="校验场景卡（对指定参数包）")
     p_validate.add_argument("scenario")
     p_validate.add_argument("--packs-dir", default="packs")
+    p_validate.add_argument("--engine", choices=("slice", "meso"), default="slice")
     p_run = sub.add_parser("run", help="运行场景（默认 M1 切片；--engine meso 运行 M2 中观）")
     p_run.add_argument("scenario")
     p_run.add_argument("-o", "--out", default="runs/latest")
@@ -60,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             sc = load_scenario(Path(args.scenario))
             pk = load_pack(find_pack_path(Path(args.packs_dir), sc.pack))
             validate_pack(pk)
-            warns = validate_scenario(sc, pk)
+            warns = validate_scenario(sc, pk, engine=args.engine)
         except ScenarioValidationError as e:
             for msg in e.errors:
                 print(f"ERROR: {msg}", file=sys.stderr)
@@ -82,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
             sc = load_scenario(Path(args.scenario))
             pk = load_pack(find_pack_path(Path(args.packs_dir), sc.pack))
             validate_pack(pk)
-            warns = validate_scenario(sc, pk)
+            warns = validate_scenario(sc, pk, engine=args.engine)
         except ScenarioValidationError as e:
             for msg in e.errors:
                 print(f"ERROR: {msg}", file=sys.stderr)

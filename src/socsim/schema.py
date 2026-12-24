@@ -34,7 +34,14 @@ FIXED_M2: tuple[str, ...] = (
     "theta_adult", "pen_t", "elig_share", "cov_ub_0", "rep_0", "w_min_0",
 )
 N_DECILES = 10
-IMPLEMENTED_CARDS: frozenset[str] = frozenset({"policy.gov_spending"})
+IMPLEMENTED_CARDS: frozenset[str] = frozenset({"policy.gov_spending"})  # M1 切片引擎
+ALL_CARDS: frozenset[str] = frozenset({
+    "tech.ai_progress", "tech.exposure", "tech.new_tasks", "tech.complementarity",
+    "policy.ubi", "policy.robot_tax", "policy.retraining", "policy.workweek_cap",
+    "policy.minimum_wage", "policy.income_tax", "policy.consumption_tax",
+    "policy.unemployment_benefit", "policy.gov_spending", "policy.financing",
+    "policy.capital_redistribution",
+})
 
 
 class Param(BaseModel):
@@ -122,6 +129,18 @@ class PackDemography(BaseModel):
     sigma_I_age: list[float]
 
 
+class PackIO(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    A: list[list[float]]  # 中间投入系数：行 i 为投入行业，列 j 为产出行业
+
+
+class PackOwnership(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    state: list[float]
+    private: list[float]
+    foreign: list[float]
+
+
 class PackData(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     employment: list[list[float]]
@@ -138,6 +157,9 @@ class PackData(BaseModel):
     skill_distance: list[list[float]] | None = None
     markup: list[float] | None = None
     industry_growth: list[float] | None = None
+    # 理论 v0.2（C 级占位可在 pack 中缺省）
+    io: PackIO | None = None
+    ownership: PackOwnership | None = None
 
 
 class Pack(BaseModel):
@@ -239,6 +261,24 @@ class Pack(BaseModel):
                     raise ValueError(f"{name} length must equal {ni}")
                 if check_nonneg and any(v < 0 for v in vals):
                     raise ValueError(f"{name} must be >= 0")
+        if d.io is not None:
+            a = d.io.A
+            if len(a) != ni or any(len(row) != ni for row in a):
+                raise ValueError(f"io.A must be {ni}x{ni}")
+            if any(v < 0 for row in a for v in row):
+                raise ValueError("io.A must be >= 0")
+            if any(abs(sum(a[i][j] for i in range(ni))) >= 1.0 for j in range(ni)):
+                raise ValueError("io.A column sums must be < 1 (productive)")
+        if d.ownership is not None:
+            for name in ("state", "private", "foreign"):
+                vals = getattr(d.ownership, name)
+                if len(vals) != ni:
+                    raise ValueError(f"ownership.{name} length must equal {ni}")
+                if any(v < 0 for v in vals):
+                    raise ValueError(f"ownership.{name} must be >= 0")
+            for j in range(ni):
+                if abs(d.ownership.state[j] + d.ownership.private[j] + d.ownership.foreign[j] - 1.0) > 1e-6:
+                    raise ValueError("ownership shares per industry must sum to 1")
         return self
 
 

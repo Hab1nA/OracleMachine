@@ -46,8 +46,9 @@ def _theory_section(res: RunResult) -> dict:
         ),
         "scope_note": (
             "theory v0.1：劳动时间账 H=13×h_base×ΣL（万小时/季）、劳动/资本收入份额、"
-            "theory_commitment 与 value_choice 标签；未实现项已在局限中声明。"
+            "theory_commitment 与 value_choice 标签；M2 运行另含 theory v0.2 劳动价值/阶级所有权代理账。"
         ),
+        "v02": res.meta.get("theory_v02"),
     }
 
 
