@@ -1,0 +1,94 @@
+"""对 1922 年 M2.5 独立推演做一组结构性/参数敏感性检查（40 年，不读取 1922 后历史）。
+
+输出 runs/ussr_1922_sensitivity/summary.json：
+- 每个变体：40 年窗口的真实产出增长、劳动份额区间、失业率峰值、债务/GDP 峰值、门禁通过情况。
+这不是统计置信区间，只是对关键 C 级先验（TFP 衰减、劳动份额目标、迁移摩擦、资源约束、
+工资—失业敏感度）的方向性稳健性检查。
+"""
+from __future__ import annotations
+from pathlib import Path
+import json
+import time
+import numpy as np
+
+from socsim.pack import load_pack
+from socsim.schema import Scenario, Horizon
+from socsim.realism import (_initial_state_realism, _quarter_eval_realism,
+                           plausibility_gates)
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "runs" / "ussr_1922_sensitivity"
+
+
+def run_variant(pk, years=40):
+    sc = Scenario.model_construct(
+        name="sensitivity", pack=pk.meta.name, seed=42,
+        horizon=Horizon.model_construct(start_year=1922, years=years), cards=[])
+    st, ctx = _initial_state_realism(pk, sc)
+    rows = []
+    for t in range(ctx["T"]):
+        ns, rec, ch, diag = _quarter_eval_realism(st, ctx, t)
+        rows.append({
+            "year": 1922 + t // 4,
+            "Y_total": float(diag["Y_val"]),
+            "unemployment_rate": float(rec["unemployment_rate"][0]),
+            "labor_share": float(rec["labor_share"][0]),
+            "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
+            "debt_to_gdp": float(st.B / max(st.Y_total_prev_val, 1e-12)),
+            "resource_ratio": float(rec["R_ratio"][0]),
+        })
+        st = ns
+    g = plausibility_gates(rows)
+    years_eff = max(len(rows) / 4.0, 1.0)
+    out = {
+        "years": years,
+        "Y_total_initial": rows[0]["Y_total"],
+        "Y_total_final": rows[-1]["Y_total"],
+        "annual_growth": (rows[-1]["Y_total"] / rows[0]["Y_total"]) ** (1.0 / years_eff) - 1.0,
+        "labor_share_min": min(r["labor_share"] for r in rows),
+        "labor_share_max": max(r["labor_share"] for r in rows),
+        "unemployment_max": max(r["unemployment_rate"] for r in rows),
+        "debt_ratio_min": min(r["debt_to_gdp"] for r in rows),
+        "debt_ratio_max": max(r["debt_to_gdp"] for r in rows),
+        "resource_min": min(r["resource_ratio"] for r in rows),
+        "gates_all_pass": g.get("all_pass"),
+    }
+    return out
+
+
+def main() -> None:
+    base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
+    rb = base.data.realism
+    variants = {
+        "baseline": rb,
+        "tfp_low": rb.model_copy(update={
+            "tfp_growth_initial_annual": rb.tfp_growth_initial_annual * 0.75,
+            "tfp_growth_floor_annual": rb.tfp_growth_floor_annual * 0.75}),
+        "tfp_high": rb.model_copy(update={
+            "tfp_growth_initial_annual": rb.tfp_growth_initial_annual * 1.25,
+            "tfp_growth_floor_annual": rb.tfp_growth_floor_annual * 1.25}),
+        "labor_share_high": rb.model_copy(update={"labor_share_target": 0.60}),
+        "labor_share_low": rb.model_copy(update={"labor_share_target": 0.50}),
+        "migration_slow": rb.model_copy(update={"migration_search_rate": 0.05}),
+        "resource_stress": rb.model_copy(update={"resource_stock_quarters": 10000.0}),
+        "wage_unemployment_more_sensitive": rb.model_copy(update={"wage_beta_u": 0.20}),
+    }
+    results = {}
+    t0 = time.time()
+    for name, rb_v in variants.items():
+        pk = base.model_copy(update={"data": base.data.model_copy(update={"realism": rb_v})})
+        t1 = time.time()
+        results[name] = run_variant(pk, years=40)
+        results[name]["elapsed_sec"] = round(time.time() - t1, 1)
+        print(name, json.dumps(results[name], ensure_ascii=False), flush=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "summary.json").write_text(json.dumps({
+        "note": "40-year directional sensitivity; not a confidence interval and not fitted to post-1922 history",
+        "elapsed_sec": round(time.time() - t0, 1),
+        "variants": results,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("wrote", OUT / "summary.json")
+
+
+if __name__ == "__main__":
+    main()

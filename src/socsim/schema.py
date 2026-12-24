@@ -141,6 +141,67 @@ class PackOwnership(BaseModel):
     foreign: list[float]
 
 
+class PackRealism(BaseModel):
+    """M2.5 现实主义层：二元经济/家庭、工资—生产率、投资/财政/资源/人口约束。
+
+    只有带此块的 pack 才启用；旧 pack 保持原 M2 行为不变。数值均为 C 级社会
+    科学一般先验，不是对任何 1922 年后历史结果的拟合。
+    """
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    # 二元部门：小农家庭部门（初始生产/劳动从正式网格中拆出）
+    peasant_industry: str = "农业与林业"
+    peasant_occupation: str = "农业劳动者"
+    peasant_output_0: float = Field(gt=0.0)
+    peasant_labor_0: float = Field(gt=0.0)
+    peasant_land_alpha: float = Field(default=0.30, ge=0.0, le=0.8)
+    peasant_market_share_0: float = Field(default=0.25, ge=0.0, le=1.0)
+    peasant_market_price_elasticity: float = Field(default=0.3, ge=0.0, le=2.0)
+    peasant_tfp_growth_initial_annual: float = Field(default=0.015, ge=0.0, le=0.15)
+    peasant_tfp_growth_floor_annual: float = Field(default=0.002, ge=0.0, le=0.15)
+    peasant_tfp_growth_decay_years: float = Field(default=60.0, gt=0.0)
+    peasant_income_weights: list[float]
+    peasant_absorption_mult: float = Field(default=1.25, ge=1.0, le=2.0)
+    min_peasant_labor_share: float = Field(default=0.05, ge=0.0, le=0.5)
+    max_lfpr: float = Field(default=0.88, ge=0.3, le=0.98)
+    migration_cost: float = Field(default=0.15, ge=0.0, le=1.0)
+    migration_search_rate: float = Field(default=0.10, ge=0.0, le=1.0)
+    max_hiring_rate_quarter: float = Field(default=0.02, gt=0.0, le=0.2)
+    friction_sep_rate: float = Field(default=0.012, ge=0.0, le=0.1)
+    # 工资—生产率—分配冲突
+    formal_wage_share_0: float = Field(default=0.50, ge=0.05, le=0.95)
+    labor_share_target: float = Field(default=0.55, ge=0.1, le=0.9)
+    min_profit_share: float = Field(default=0.10, ge=0.0, le=0.5)
+    wage_beta_u: float = Field(default=0.12, ge=0.0, le=1.0)
+    wage_share_feedback: float = Field(default=0.8, ge=0.0, le=3.0)
+    wage_kappa_up: float = Field(default=0.35, gt=0.0, le=1.0)
+    wage_kappa_down: float = Field(default=0.25, gt=0.0, le=1.0)
+    wage_prod_smoothing: float = Field(default=0.20, gt=0.0, le=1.0)
+    # 技术/人口/资源
+    tfp_growth_initial_annual: float = Field(default=0.02, ge=0.0, le=0.15)
+    tfp_growth_floor_annual: float = Field(default=0.004, ge=0.0, le=0.15)
+    tfp_growth_decay_years: float = Field(default=70.0, gt=0.0)
+    theta_growth_initial_annual: float = Field(default=0.01, ge=0.0, le=0.15)
+    theta_growth_floor_annual: float = Field(default=0.002, ge=0.0, le=0.15)
+    theta_growth_decay_years: float = Field(default=80.0, gt=0.0)
+    pop_growth_initial_annual: float = Field(default=0.015, ge=-0.05, le=0.10)
+    pop_growth_floor_annual: float = Field(default=0.001, ge=-0.05, le=0.10)
+    pop_growth_decay_years: float = Field(default=60.0, gt=0.0)
+    resource_stock_quarters: float = Field(default=400.0, gt=1.0)
+    resource_intensity: list[float]
+    resource_scarcity_elasticity: float = Field(default=0.08, ge=0.0, le=1.0)
+    resource_efficiency_gain_annual: float = Field(default=0.02, ge=0.0, le=0.15)
+    # 投资/财政
+    investment_adjust_speed: float = Field(default=0.08, gt=0.0, le=1.0)
+    max_investment_share: float = Field(default=0.45, gt=0.0, le=1.0)
+    capacity_expansion_cap: float = Field(default=0.12, ge=0.0, le=0.5)
+    fiscal_g_stabilizer: float = Field(default=0.35, ge=0.0, le=2.0)
+    fiscal_debt_target: float = Field(default=0.60, ge=0.0, le=2.0)
+    fiscal_debt_feedback: float = Field(default=0.04, ge=0.0, le=1.0)
+    max_deficit_ratio: float = Field(default=0.10, ge=0.0, le=0.5)
+    # 消费/家庭
+    household_credit_limit: float = Field(default=0.20, ge=0.0, le=2.0)
+
+
 class PackData(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     employment: list[list[float]]
@@ -160,6 +221,8 @@ class PackData(BaseModel):
     # 理论 v0.2（C 级占位可在 pack 中缺省）
     io: PackIO | None = None
     ownership: PackOwnership | None = None
+    # M2.5 现实主义层（可选；只有带此块的 pack 启用）
+    realism: PackRealism | None = None
 
 
 class Pack(BaseModel):
@@ -279,6 +342,23 @@ class Pack(BaseModel):
             for j in range(ni):
                 if abs(d.ownership.state[j] + d.ownership.private[j] + d.ownership.foreign[j] - 1.0) > 1e-6:
                     raise ValueError("ownership shares per industry must sum to 1")
+        if d.realism is not None:
+            r = d.realism
+            if r.peasant_industry not in self.industries:
+                raise ValueError("realism.peasant_industry must be in industries")
+            if r.peasant_occupation not in self.occupations:
+                raise ValueError("realism.peasant_occupation must be in occupations")
+            if len(r.peasant_income_weights) != N_DECILES:
+                raise ValueError(f"realism.peasant_income_weights length must equal {N_DECILES}")
+            _sum1(r.peasant_income_weights, "realism.peasant_income_weights")
+            if len(r.resource_intensity) != ni:
+                raise ValueError(f"realism.resource_intensity length must equal {ni}")
+            if any(v < 0 for v in r.resource_intensity):
+                raise ValueError("realism.resource_intensity must be >= 0")
+            pi = self.industries.index(r.peasant_industry)
+            po = self.occupations.index(r.peasant_occupation)
+            if d.employment[pi][po] > 1e-9:
+                raise ValueError("realism: formal grid must exclude the peasant cell (employment == 0)")
         return self
 
 

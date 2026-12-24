@@ -19,16 +19,25 @@ def test_ussr_pack_validates_and_anchors():
     validate_pack(pk)
     assert pk.meta.name == "ussr_1922" and pk.meta.base_year == 1922
     assert pk.meta.schema_version == 2
+    assert pk.meta.version == "0.2"
     assert len(pk.industries) == 10 and len(pk.occupations) == 12
-    assert float(np.asarray(pk.data.employment).sum()) == pytest.approx(6000.0, rel=1e-6)
+    rb = pk.data.realism
+    assert rb is not None and rb.peasant_industry == "农业与林业"
+    # 二元结构：正式网格 + 小农家庭 = 1922 年 6000 万就业
+    formal_emp = float(np.asarray(pk.data.employment).sum())
+    total_emp = formal_emp + rb.peasant_labor_0
+    assert formal_emp > 0 and rb.peasant_labor_0 > 0
+    assert total_emp == pytest.approx(6000.0, rel=1e-6)
     g = Grid.from_pack(pk); b = calibrate(pk, g)
-    assert float(b.Y0.sum()) == pytest.approx(343.335, rel=1e-4)
+    # 总产出锚点 = 正式部门 + 小农家庭产出
+    assert float(b.Y0.sum()) + rb.peasant_output_0 == pytest.approx(343.335, rel=1e-4)
     p = {k: v.value for k, v in pk.params.items()}
     assert float((g.w0 * g.L0).sum() / b.Y0.sum()) == pytest.approx(0.50, abs=2e-3)
     assert p["ai_share_0"] == pytest.approx(0.002)
     assert p["g_share"] == pytest.approx(0.12)
+    assert p["sigma_L"] < 1.0  # 职业结构刚性（避免劳动需求的非凸跳动）
     assert pk.data.demography.pop_0 == pytest.approx(8200.0)
-    assert pk.data.demography.lfpr_base == pytest.approx(0.7702, abs=1e-3)
+    assert pk.data.demography.lfpr_base == pytest.approx(0.7437, abs=2e-3)
     assert pk.data.ownership is not None and abs(sum(pk.data.ownership.state) / 10 - 0.40) < 1e-9
 
 
@@ -40,8 +49,10 @@ def test_ussr_slice_and_meso_run(tmp_path):
     r1 = run_slice(pk, sc)
     assert all(c.ok for _q, ch in r1.checks for c in ch)
     r2 = run_meso(pk, sc)
+    assert r2.meta["engine"] == "meso_realism"
     assert all(c.ok for _q, ch in r2.checks for c in ch)
     assert np.all(np.isfinite(r2.series["Y"])) and np.all(r2.series["Y"] > 0)
+    assert np.allclose(r2.series["p"], 1.0)  # M2.5 固定相对价格实际量模型
     th = r2.meta["theory_v02"]
     assert th["available"] and th["labor_hours_total"] > 0
     html = build_report(r2, tmp_path / "ussr").read_text(encoding="utf-8")

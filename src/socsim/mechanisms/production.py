@@ -6,15 +6,33 @@ from socsim.cells import CalibratedBase, Grid
 
 def ces(x: np.ndarray, w: np.ndarray, eta: float) -> np.ndarray:
     """归一化 CES：C(x; w, eta) = (Σ_j w_j x_j^((eta-1)/eta))^(eta/(eta-1))；Σ_j w_j = 1。
-    eta=1 为加权几何均值（对数空间）。x, w 最后一维为输入维。"""
+    eta=1 为加权几何均值（对数空间）。x, w 最后一维为输入维。
+    支持 w_j=0 的零就业单元与 x_j=0（eta<1 时正权零输入按极限返回 0）。"""
     x = np.asarray(x, dtype=float)
     w = np.asarray(w, dtype=float)
     if np.any(w < 0) or np.max(np.abs(w.sum(axis=-1) - 1.0)) > 1e-9:
         raise ValueError("CES weights must be non-negative and sum to 1")
+    # 快速路径：正权重、正输入时保持与原始实现逐位一致的数值路径
+    if np.all(w > 0.0) and np.all(x > 0.0):
+        if abs(eta - 1.0) < 1e-12:
+            return np.exp((w * np.log(x)).sum(axis=-1))
+        r = (eta - 1.0) / eta
+        return np.power((w * np.power(x, r)).sum(axis=-1), 1.0 / r)
+    pos = w > 0.0
     if abs(eta - 1.0) < 1e-12:
-        return np.exp((w * np.log(x)).sum(axis=-1))
+        zero_pos = np.any(pos & (x <= 0.0), axis=-1)
+        x_safe = np.where(pos & (x > 0.0), x, 1.0)
+        s = (w * np.log(x_safe)).sum(axis=-1)
+        return np.where(zero_pos, 0.0, np.exp(s))
     r = (eta - 1.0) / eta
-    return np.power((w * np.power(x, r)).sum(axis=-1), 1.0 / r)
+    if r < 0.0:
+        zero_pos = np.any(pos & (x <= 0.0), axis=-1)
+        x_safe = np.where(pos & (x > 0.0), x, 1.0)
+        s = (w * np.power(x_safe, r)).sum(axis=-1)
+        return np.where(zero_pos, 0.0, np.power(np.maximum(s, 1e-300), 1.0 / r))
+    x_safe = np.where(pos, np.maximum(x, 0.0), 0.0)
+    s = (w * np.power(x_safe, r)).sum(axis=-1)
+    return np.power(np.maximum(s, 0.0), 1.0 / r)
 
 
 @dataclass(frozen=True)

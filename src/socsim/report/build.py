@@ -11,12 +11,22 @@ _HERE = Path(__file__).resolve().parent
 
 def headline(res: RunResult) -> dict[str, float]:
     Y = np.asarray(res.series["Y"]); Yd = np.asarray(res.series["Yd"]); ED = np.asarray(res.series["ED"])
-    return {
-        "y_total_0": float(Y[0].sum()),
-        "y_total_end": float(Y[-1].sum()),
+    if "Y_total" in res.series:
+        # M2.5 二元经济：总产出（正式 + 小农）作为 GDP 口径
+        Yt = np.asarray(res.series["Y_total"], float)
+        y0 = float(Yt[0].sum() if Yt.ndim > 1 else Yt[0])
+        y1 = float(Yt[-1].sum() if Yt.ndim > 1 else Yt[-1])
+    else:
+        y0, y1 = float(Y[0].sum()), float(Y[-1].sum())
+    out = {
+        "y_total_0": y0,
+        "y_total_end": y1,
         "ed_share_mean": float((ED.sum(axis=1) / np.maximum(Yd.sum(axis=1), 1e-12)).mean()),
         "u_mean": float(np.asarray(res.series["u"]).mean()),
     }
+    if "unemployment_rate" in res.series:
+        out["unemployment_rate_mean"] = float(np.asarray(res.series["unemployment_rate"])[:, 0].mean())
+    return out
 
 
 def _theory_section(res: RunResult) -> dict:

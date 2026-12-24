@@ -25,13 +25,24 @@ def _industry_eval(grid: Grid, base: CalibratedBase, p: dict[str, float],
 
 
 def _ces_grad(x: np.ndarray, w: np.ndarray, eta: float, c: float) -> np.ndarray:
-    """归一化 CES 对输入的梯度 dC/dx_j（处理 eta→1 与零值边界）。"""
+    """归一化 CES 对输入的梯度 dC/dx_j（处理 eta→1、零权重与零值边界）。"""
     x = np.asarray(x, float); w = np.asarray(w, float)
-    xs = np.maximum(x, 1e-300); cs = max(float(c), 1e-300)
+    # 快速路径：正权重、正输入时与原始实现一致，避免回归旧包/基准的数值行为
+    if np.all(w > 0.0) and np.all(x > 0.0):
+        xs = np.maximum(x, 1e-300); cs = max(float(c), 1e-300)
+        if abs(eta - 1.0) < 1e-12:
+            return c * w / xs
+        r = (eta - 1.0) / eta
+        return w * np.power(xs / cs, r - 1.0)
+    pos = w > 0.0
+    xs = np.where(pos, np.maximum(x, 1e-300), 1.0); cs = max(float(c), 1e-300)
     if abs(eta - 1.0) < 1e-12:
-        return c * w / xs
+        logv = np.clip(np.log(max(c, 1e-300)) + np.log(np.maximum(w, 1e-300)) - np.log(xs), -60.0, 60.0)
+        return np.where(pos, np.exp(logv), 0.0)
     r = (eta - 1.0) / eta
-    return w * np.power(xs / cs, r - 1.0)
+    logratio = np.clip(np.log(xs / cs), -60.0, 60.0)
+    logv = np.clip(np.log(np.maximum(w, 1e-300)) + (r - 1.0) * logratio, -60.0, 60.0)
+    return np.where(pos, np.exp(logv), 0.0)
 
 
 def _eval_grad_industry(grid: Grid, base: CalibratedBase, p: dict[str, float],
@@ -79,7 +90,8 @@ def solve_labor_demand(grid: Grid, base: CalibratedBase, p: dict[str, float],
                        ad_prev: np.ndarray, alpha: np.ndarray, t: int,
                        phi: float, x: np.ndarray | None, g_i: np.ndarray | None,
                        w_prev: np.ndarray, Y_target: np.ndarray,
-                       L_init: np.ndarray | None = None, n_starts: int = 3) -> LaborSolution:
+                       L_init: np.ndarray | None = None, n_starts: int = 3,
+                       robust: bool = False) -> LaborSolution:
     """逐行业短跑联合成本最小化：12 个 L_{i,o}（共享 E/N 束），SLSQP + 多初值。
 
     变量按基期 L0 归一（l = L/L0），目标为工资成本；约束 A_i F_i >= Y^e_i。
@@ -135,7 +147,16 @@ def solve_labor_demand(grid: Grid, base: CalibratedBase, p: dict[str, float],
 
         starts_u: list[np.ndarray] = []
         if L_init is not None:
-            starts_u.append(np.maximum(np.asarray(L_init[i, active], float) / (base_l * s), 0.0))
+            u_cur = np.maximum(np.asarray(L_init[i, active], float) / (base_l * s), 0.0)
+            if robust:
+                # 由当前劳动按目标产出缺口放大到可行邻域，避免 SLSQP 从远点/不可行点发散
+                feas_try = 1.0
+                for _ in range(24):
+                    if constraint(feas_try * u_cur) >= -1e-9:
+                        break
+                    feas_try *= 1.2
+                starts_u.append(feas_try * u_cur)
+            starts_u.append(u_cur)
         starts_u.append(np.ones(len(active)))
         starts_u.append(np.full(len(active), 0.5))
         starts_u = starts_u[:max(1, int(n_starts))]
@@ -145,13 +166,16 @@ def solve_labor_demand(grid: Grid, base: CalibratedBase, p: dict[str, float],
             res = minimize(objective, u0, method="SLSQP", bounds=[(0.0, None)] * len(active),
                            jac=objective_jac,
                            constraints=[{"type": "ineq", "fun": constraint, "jac": constraint_jac}],
-                           options={"maxiter": 120, "ftol": 1e-12, "disp": False})
+                           options={"maxiter": 200 if robust else 120, "ftol": 1e-12, "disp": False})
             u_best = np.maximum(res.x, 0.0)
             feas = constraint(u_best)
             if feas >= -1e-6:
                 val = objective(u_best)
                 if best is None or val < best[0] - 1e-12:
                     best = (val, u_best, res.success)
+            # 若数值优化失败但初始点本身可行，保留其作为可行候选（仅稳健模式）
+            if robust and best is None and constraint(u0) >= -1e-9:
+                best = (objective(u0), u0, False)
         if best is None:
             ok = False
             # 回退：基期比例按目标缩放，保持流程可继续但标记失败

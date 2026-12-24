@@ -56,7 +56,8 @@ def validate_pack(pack: Pack) -> None:
     d = pack.data
     has_m2_data = any(getattr(d, name) is not None for name in
                       ("consumption", "investment", "tax", "deciles", "demography",
-                       "skill_distance", "markup", "industry_growth", "io", "ownership"))
+                       "skill_distance", "markup", "industry_growth", "io", "ownership",
+                       "realism"))
     is_m2 = pack.meta.schema_version >= 2 or has_m2_data
     allowed = set(FREE_PARAMS) | set(FIXED_SLICE) | (set(FIXED_M2) if is_m2 else set())
     unknown = sorted(set(pack.params) - allowed)

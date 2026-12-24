@@ -54,6 +54,20 @@ EMPLOYED_1922 = 60_000_000.0        # 就业人数粗估（6,000 万）
 GDP_1922 = GDP_PC_1922 * POP_1922 / 1e8   # 亿元（2011 int$）/年
 Y0_TOTAL_Q = GDP_1922 / 4.0               # 亿元/季
 
+# ---- M2.5 二元经济拆分（C 级结构先验，不是 1922 后历史拟合）
+# 正式网格只保留非小农部门 + 少量商业化农业；小农家庭部门单列。
+PEASANT_INDUSTRY = "农业与林业"
+PEASANT_OCCUPATION = "农业劳动者"
+FORMAL_AG_Y0_Q = 40.0                      # 正式农业增加值（亿元/季；粗估为农业总产出的约 23%）
+PEASANT_MARKET_SHARE_0 = 0.25              # 小农产出中进入市场的份额（其余自给消费）
+PEASANT_LAND_ALPHA = 0.30                  # 土地份额；劳动产出弹性 = 1 - alpha
+FORMAL_WAGE_SHARE_0 = 0.50                 # 正式部门劳动报酬份额
+PEASANT_TFP_GROWTH_0 = 0.015               # 小农/农业 TFP 年增速初值（C 级一般先验）
+TFP_GROWTH_0 = 0.020                       # 正式部门 TFP 年增速初值
+THETA_GROWTH_0 = 0.010                     # 自动化/技术能力年增速初值（1922 无 AI，仅占位）
+POP_GROWTH_0 = 0.015                       # 16+ 人口年增速初值
+RESOURCE_INTENSITY = [0.15, 1.0, 0.45, 0.25, 0.20, 0.35, 0.10, 0.05, 0.05, 0.08]
+
 IND_VA_SHARE = np.array([0.50, 0.05, 0.05, 0.08, 0.02, 0.05, 0.07, 0.04, 0.06, 0.08])
 IND_EMP_SHARE = np.array([0.75, 0.015, 0.025, 0.04, 0.015, 0.03, 0.04, 0.025, 0.03, 0.03])
 OCC_EMP_SHARE = np.array([0.015, 0.015, 0.015, 0.008, 0.02, 0.022, 0.035, 0.03, 0.70, 0.06, 0.06, 0.02])
@@ -90,6 +104,13 @@ def build() -> dict:
     china = yaml.safe_load((ROOT / "packs" / "china_coarse" / "pack.yaml").read_text(encoding="utf-8"))
     for name in _FREE_NAMES:
         p[name] = dict(china["params"][name])
+    # 劳动市场匹配效率：保留摩擦性失业（C 级一般先验，并非对实际失业率拟合）
+    p["m_0"]["value"] = 0.50
+    # 职业间替代弹性：1922 年职业/技能结构高度刚性，低替代弹性使劳动需求成本最小化
+    # 保持良态（原 2.0 会产生多局部最优与就业大幅跳动）。
+    p["sigma_L"]["value"] = 0.50
+    p["sigma_L"]["low"] = 0.20
+    p["sigma_L"]["high"] = 6.0
 
     # 固定标量（9 + 24 M2）
     y0_total = float(Y0_TOTAL_Q)
@@ -103,11 +124,11 @@ def build() -> dict:
         "q_A0": _graded(1.0, "n/a", "基期 AI 资本价格（归一；1922 年不存在 AI，仅占位）", "C"),
         "ai_share_0": _graded(0.002, "n/a", "1922 年无 AI 资本；取极小占位 0.2%（C 级）", "C"),
         "g_share": _graded(0.12, "n/a", "政府消费/GDP≈12%（1922 年苏维埃预算粗估，C 级占位）", "C", True),
-        "theta_growth_annual": _graded(0.02, "year", "基期技术增长 2%/年（1922 年 NEP 恢复期粗估，C 级）", "C"),
+        "theta_growth_annual": _graded(THETA_GROWTH_0, "year", "基期技术能力年增速 1%（1922 年无 AI，仅占位；现实主义层用衰减路径，C 级）", "C"),
         "h_base": _graded(48.0, "n/a", "8 小时工作制 ≈48 小时/周（1922 年苏联劳动法先例，C 级）", "C", True),
         "u_ref": _graded(u_ref, "n/a", "自然失业率参考 5%（C 级占位）", "C"),
-        "g_w": _graded(0.005, "quarter", "工资常模季度增速 0.5%/季（C 级占位）", "C", True),
-        "g_pop_annual": _graded(0.015, "year", "16+ 人口年增速 1.5%（战后恢复期粗估，C 级）", "C"),
+        "g_w": _graded(0.0, "quarter", "现实主义层工资由生产率+分配冲突内生决定，不用外生工资漂移", "C", True),
+        "g_pop_annual": _graded(POP_GROWTH_0, "year", "16+ 人口年增速 1.5%（战后恢复期粗估；现实主义层用衰减路径，C 级）", "C"),
         "q_A_decline_annual": _graded(0.0, "year", "AI 资本价格年下降率默认 0", "C"),
         "s_bar": _graded(0.05, "n/a", "平均储蓄率 5%（C 级占位）", "C", True),
         "ret": _graded(0.5, "n/a", "留存率 50%（C 级占位）", "C", True),
@@ -115,7 +136,7 @@ def build() -> dict:
         "B0_over_Y": _graded(0.2, "n/a", "初始政府债务/GDP 0.2（C 级占位）", "C", True),
         "alpha_m": _graded(0.5, "n/a", "匹配弹性 0.5（C 级占位）", "C"),
         "lambda_LF": _graded(0.25, "quarter", "劳动参与调整速度 0.25/季（C 级占位）", "C"),
-        "s_max": _graded(0.08, "quarter", "季度最大解雇比例 8%（C 级占位）", "C"),
+        "s_max": _graded(0.03, "quarter", "季度最大解雇比例 3%（约 12%/年；C 级先验，含劳动调整成本/技能保留）", "C"),
         "kappa_s_E": _graded(0.15, "n/a", "在职搜索份额 0.15（C 级占位）", "C"),
         "kappa_s_I": _graded(0.05, "n/a", "非活动搜索份额 0.05（C 级占位）", "C"),
         "kappa_up": _graded(0.5, "quarter", "工资上调调整速度 0.5（C 级占位）", "C"),
@@ -126,9 +147,9 @@ def build() -> dict:
         "theta_adult": _graded(0.92, "n/a", "18+/16+ 人口比 0.92（1920 年代年龄结构粗估，C 级）", "C"),
         "pen_t": _graded(0.005, "quarter", "人均养老金 0.005 万国际元/季（1922 年低覆盖，C 级占位）", "C"),
         "elig_share": _graded(0.10, "n/a", "养老金领取资格人口份额 0.10（C 级占位）", "C"),
-        "cov_ub_0": _graded(0.20, "n/a", "失业保险基线覆盖率 0.20（C 级占位）", "C"),
-        "rep_0": _graded(0.30, "n/a", "失业保险基线替代率 0.30（C 级占位）", "C"),
-        "w_min_0": _graded(0.005, "quarter", "最低工资基线 0.005 万国际元/季（C 级占位）", "C"),
+        "cov_ub_0": _graded(0.10, "n/a", "失业保险基线覆盖率 0.10（1922 年低覆盖，C 级占位）", "C"),
+        "rep_0": _graded(0.25, "n/a", "失业保险基线替代率 0.25（C 级占位）", "C"),
+        "w_min_0": _graded(0.015, "quarter", "最低工资基线 0.015 万国际元/季（约正式平均工资的 26%；C 级占位）", "C"),
     }
     for name in list(fixed):
         if name not in set(FIXED_SLICE) | set(FIXED_M2):
@@ -136,27 +157,43 @@ def build() -> dict:
     params = {k: dict(v) for k, v in p.items()}
     params.update(fixed)
 
-    # 就业矩阵：行业与职业边际 + 亲和先验 -> IPF
+    # 就业矩阵：行业与职业边际 + 亲和先验 -> IPF（先得到 1922 全就业结构）
     emp_total = EMPLOYED_1922 / 1e4  # 万人
     ind_m = IND_EMP_SHARE / IND_EMP_SHARE.sum() * emp_total
     occ_m = OCC_EMP_SHARE / OCC_EMP_SHARE.sum() * emp_total
     seed = np.outer(ind_m, occ_m) * AFFINITY
     seed = np.maximum(seed, 1e-6 * seed.max())
-    L, ipf_info = ipf(seed, ind_m, occ_m, tol=1e-10, max_iter=4000)
+    L_full, ipf_info = ipf(seed, ind_m, occ_m, tol=1e-10, max_iter=4000)
 
-    # Y0 行业价值 = 增加值份额 × 季度 GDP
+    # M2.5：把小农家庭部门（农业 × 农业劳动者单元）从正式网格中拆出
+    p_i = INDUSTRIES.index(PEASANT_INDUSTRY)
+    p_o = OCCUPATIONS.index(PEASANT_OCCUPATION)
+    peasant_labor_0 = float(L_full[p_i, p_o])
+    L = L_full.copy()
+    L[p_i, p_o] = 0.0
+    if L.sum() <= 0:
+        raise ValueError("formal employment must be positive")
+    lfpr_base = (float(L.sum()) + peasant_labor_0 + float(u_ref / (1.0 - u_ref) * L.sum())) \
+        / (POP_16PLUS / 1e4)
+
+    # Y0 行业价值 = 增加值份额 × 季度 GDP；正式农业只保留商业化部分，其余归小农部门
     va = IND_VA_SHARE / IND_VA_SHARE.sum()
     Y0 = va * Y0_TOTAL_Q
+    Y0[p_i] = FORMAL_AG_Y0_Q
+    Y_p0 = float(Y0_TOTAL_Q - Y0.sum())
+    if Y_p0 <= 0 or np.any(Y0 <= 0):
+        raise ValueError("invalid formal/peasant output split")
 
-    # 工资矩阵：行业相对工资 × 职业溢价 -> 归一化使总工资=劳动份额×GDP
+    # 工资矩阵：行业相对工资 × 职业溢价 -> 归一到正式部门劳动报酬份额
     w_ind = IND_WAGE_MULT * np.average(IND_WAGE_MULT, weights=IND_EMP_SHARE)
     w_raw = (w_ind[:, None] * OCC_PREMIUM[None, :])
     row_mean = (w_raw * L).sum(axis=1) / np.maximum(L.sum(axis=1), 1e-12)
-    w_norm = w_raw / row_mean[:, None] * 0.0286   # 基准平均工资（C 级占位：约 0.0286 万国际元/季）
+    w_norm = w_raw / row_mean[:, None] * 0.0286   # 基准平均工资（C 级占位）
     raw_bill = float((w_norm * L).sum())
-    target_bill = 0.50 * Y0.sum()                  # 劳动份额锚 50%（C 级历史粗估）
+    target_bill = FORMAL_WAGE_SHARE_0 * float(Y0.sum())
     scale = target_bill / raw_bill
     w = w_norm * scale
+    w[L <= 0] = 0.0
 
     x = np.full((ni, no), 0.02)                    # 1922 年无 AI 暴露（取 schema 下限）
     r_C = fixed["r"]["value"] + fixed["delta_C"]["value"]
@@ -170,19 +207,24 @@ def build() -> dict:
     if np.any(KC0 <= 0):
         raise ValueError("negative KC0; check wage scale/Y0")
     labor_share = float((w * L).sum() / Y0.sum())
+    KA0 = V_A / ((fixed["r"]["value"] + fixed["delta_A"]["value"]) * fixed["q_A0"]["value"])
 
-    # C0 基期消费残差（扣更新投资），用于 LES 默认数据
+    # 基期需求：市场消费 = 正式产出 + 小农市场销售(农业) − 政府 − 更新投资
     G_share = va.copy()
     g_share = fixed["g_share"]["value"]
-    G0 = g_share * G_share * Y0.sum()
-    Dinv0 = fixed["delta_C"]["value"] * KC0 + fixed["delta_A"]["value"] * fixed["q_A0"]["value"] * (V_A / ((fixed["r"]["value"] + fixed["delta_A"]["value"]) * fixed["q_A0"]["value"]))
+    G0 = g_share * Y0_TOTAL_Q * G_share
+    Dinv0 = fixed["delta_C"]["value"] * KC0 + fixed["delta_A"]["value"] * fixed["q_A0"]["value"] * KA0
+    Qm0 = PEASANT_MARKET_SHARE_0 * Y_p0
     C0 = Y0 - G0 - Dinv0
+    C0[p_i] += Qm0
     if np.any(C0 <= 0):
-        raise ValueError("negative C0")
+        raise ValueError(f"negative market C0: {C0}")
     beta = C0 / C0.sum()
-    gamma = 0.03 * C0
+    # 生活必需品/自给消费下限：每分位 γ_i = 0.06×C0_i（总量约 60% 基期消费的生存/习惯底线）
+    gamma = 0.06 * C0
     omega_CPI = C0 / C0.sum()
-    tw = [0.35 * ((d - 0.5) / 10.0) ** 2 for d in range(1, N_DECILES + 1)]
+    # 直接税税率表（C 级一般先验：累进、覆盖工薪与资本/小农现金收入；基期倍率另标定）
+    tw = [0.02, 0.03, 0.04, 0.06, 0.08, 0.11, 0.15, 0.21, 0.30, 0.45]
     dec = {
         "sigma_W": [0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.11, 0.13, 0.16, 0.21],
         "sigma_adult": [0.1] * 10,
@@ -215,21 +257,71 @@ def build() -> dict:
                        "nlf_band": [0.18, 0.15, 0.14, 0.12, 0.13, 0.28],
                        "sigma_I_age": [0.30, 0.25, 0.20, 0.15, 0.07, 0.03]},
         "skill_distance": [[round(float(v), 6) for v in row] for row in skill_distance],
-        "markup": [0.0] * ni,
-        "industry_growth": [0.01] * ni,
+        "markup": [0.05] * ni,
+        "industry_growth": [0.8, 1.1, 1.1, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
         "io": {"A": [[round(v, 8) for v in row] for row in A_io]},
         "ownership": {"state": [0.40] * ni, "private": [0.55] * ni, "foreign": [0.05] * ni},
+        "realism": {
+            "peasant_industry": PEASANT_INDUSTRY,
+            "peasant_occupation": PEASANT_OCCUPATION,
+            "peasant_output_0": round(float(Y_p0), 6),
+            "peasant_labor_0": round(peasant_labor_0, 3),
+            "peasant_land_alpha": PEASANT_LAND_ALPHA,
+            "peasant_market_share_0": PEASANT_MARKET_SHARE_0,
+            "peasant_market_price_elasticity": 0.3,
+            "peasant_tfp_growth_initial_annual": PEASANT_TFP_GROWTH_0,
+            "peasant_tfp_growth_floor_annual": 0.002,
+            "peasant_tfp_growth_decay_years": 60.0,
+            "peasant_income_weights": [0.18, 0.16, 0.14, 0.12, 0.10, 0.09, 0.08, 0.06, 0.04, 0.03],
+            "peasant_absorption_mult": 1.25,
+            "min_peasant_labor_share": 0.05,
+            "max_lfpr": 0.88,
+            "migration_cost": 0.15,
+            "migration_search_rate": 0.10,
+            "max_hiring_rate_quarter": 0.02,
+            "friction_sep_rate": 0.012,
+            "formal_wage_share_0": FORMAL_WAGE_SHARE_0,
+            "labor_share_target": 0.55,
+            "min_profit_share": 0.10,
+            "wage_beta_u": 0.12,
+            "wage_share_feedback": 0.8,
+            "wage_kappa_up": 0.35,
+            "wage_kappa_down": 0.25,
+            "wage_prod_smoothing": 0.20,
+            "tfp_growth_initial_annual": TFP_GROWTH_0,
+            "tfp_growth_floor_annual": 0.004,
+            "tfp_growth_decay_years": 70.0,
+            "theta_growth_initial_annual": THETA_GROWTH_0,
+            "theta_growth_floor_annual": 0.002,
+            "theta_growth_decay_years": 80.0,
+            "pop_growth_initial_annual": POP_GROWTH_0,
+            "pop_growth_floor_annual": 0.001,
+            "pop_growth_decay_years": 60.0,
+            "resource_stock_quarters": 30000.0,
+            "resource_intensity": RESOURCE_INTENSITY,
+            "resource_scarcity_elasticity": 0.08,
+            "resource_efficiency_gain_annual": 0.02,
+            "investment_adjust_speed": 0.04,
+            "max_investment_share": 0.40,
+            "capacity_expansion_cap": 0.025,
+            "fiscal_g_stabilizer": 0.50,
+            "fiscal_debt_target": 0.20,
+            "fiscal_debt_feedback": 0.04,
+            "max_deficit_ratio": 0.10,
+            "household_credit_limit": 0.20,
+        },
     }
     pack = {
         "meta": {
             "name": "ussr_1922",
-            "version": "0.1",
+            "version": "0.2",
             "base_year": 1922,
             "schema_version": 2,
             "description": (
-                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.1）：人口约 1.41 亿、"
-                "GDP 人均约 974 2011 国际元（Maddison 2020 Former USSR）、就业约 6,000 万；"
-                "农业占主导；所有 M2 数据块为 C 级历史占位，非官方校准。"
+                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.2，M2.5 二元经济）："
+                "人口约 1.41 亿、GDP 人均约 974 2011 国际元（Maddison 2020 Former USSR）、"
+                "总就业约 6,000 万（正式部门 1,863 万 + 小农家庭 4,137 万）；农业占主导；"
+                "所有结构/参数为 C 级历史占位或一般社会科学先验，非 1922 年后历史拟合。"
             ),
             "theory_commitment": "marxian_v1",
         },
@@ -239,10 +331,15 @@ def build() -> dict:
         "params": params,
     }
     info = {
-        "ipf": ipf_info, "employment_total": float(L.sum()),
-        "labor_share": labor_share, "Y0_total_q": float(Y0.sum()),
-        "GDP_annual_yi": float(Y0.sum() * 4), "C0_total_q": float(C0.sum()),
-        "KC_total": float(KC0.sum()), "lfpr_base": lfpr_base,
+        "ipf": ipf_info, "employment_total": float(L.sum() + peasant_labor_0),
+        "formal_employment": float(L.sum()), "peasant_labor": peasant_labor_0,
+        "labor_share_formal": labor_share,
+        "Y0_formal_q": float(Y0.sum()), "Y_peasant_q": float(Y_p0),
+        "Y0_total_q": float(Y0.sum() + Y_p0),
+        "GDP_annual_yi": float((Y0.sum() + Y_p0) * 4),
+        "C0_market_q": float(C0.sum()), "peasant_market_q": float(Qm0),
+        "peasant_own_q": float(Y_p0 - Qm0),
+        "capital_C_total": float(KC0.sum()), "lfpr_base": lfpr_base,
     }
     return {"pack": pack, "info": info}
 

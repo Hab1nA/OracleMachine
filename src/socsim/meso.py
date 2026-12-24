@@ -697,6 +697,9 @@ def _bisect_one(state, ctx, t, controls0, ablation, baseline_ydisp, mode, instru
 
 def run_meso(pack: Pack, scenario: Scenario, ablation: str | list[str] | set[str] | None = None,
              *, _cost_starts: int = 1, _baseline_run: bool = False) -> RunResult:
+    if pack.data.realism is not None:
+        from socsim.realism import run_realistic
+        return run_realistic(pack, scenario)
     if isinstance(ablation, str):
         ablation_set = frozenset({ablation})
     elif ablation is None:

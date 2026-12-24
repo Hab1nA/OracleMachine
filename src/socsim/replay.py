@@ -130,22 +130,33 @@ def _per_quarter_values(res: RunResult, indicator: str, industry: str | None,
     Y = np.asarray(res.series["Y"], float)
     p = np.asarray(res.series["p"], float) if "p" in res.series else None
     Yv = Y * p if p is not None else Y
+    # M2.5（二元经济）用 Y_total（正式市场产出 + 小农产出）作为总 GDP；
+    # 旧 M2/M1 无 Y_total，沿用 Σ p_i Y_i。
+    has_total = "Y_total" in res.series
+    Ytotal = np.asarray(res.series["Y_total"], float)[:, 0] if has_total else Yv.sum(axis=1)
     if indicator == "gdp_annual":
-        return Yv.sum(axis=1) * 4.0
+        return Ytotal * 4.0
     if indicator == "labor_share":
+        if "labor_share" in res.series:
+            return np.asarray(res.series["labor_share"], float)[:, 0]
         W = np.asarray(res.series["W"], float)
-        return W.sum(axis=1) / Yv.sum(axis=1)
+        return W.sum(axis=1) / Ytotal
     if indicator == "gov_share":
         Gr = np.asarray(res.series["Gr"], float)
         Grv = Gr * p if p is not None else Gr
-        return Grv.sum(axis=1) / Yv.sum(axis=1)
+        return Grv.sum(axis=1) / Ytotal
     if indicator == "nx_share":
         NXr = np.asarray(res.series["NXr"], float)
         NXv = NXr * p if p is not None else NXr
-        return NXv.sum(axis=1) / Yv.sum(axis=1)
+        return NXv.sum(axis=1) / Ytotal
     if indicator == "industry_value_share":
         j = industries.index(industry)  # validator already checked
-        return Yv[:, j] / Yv.sum(axis=1)
+        if has_total and "Y_peasant" in res.series:
+            ind = Yv.copy()
+            if len(industries) > 0:
+                ind[:, 0] = ind[:, 0] + np.asarray(res.series["Y_peasant"], float)[:, 0]
+            return ind[:, j] / Ytotal
+        return Yv[:, j] / Ytotal
     if indicator == "unemployment_rate":
         return np.asarray(res.series["unemployment_rate"], float)[:, 0] * 100.0
     raise ValueError(f"unsupported indicator: {indicator!r}")
