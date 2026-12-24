@@ -3,8 +3,9 @@
 只使用 1922 年起点 + 一般先验，不读取任何 1922 年后历史数据。输出 summary.json，
 包含与主轨迹一致的统计、门禁与 config_hash；用于核对归档
 artifacts/ussr_1922/v0.4_m27/pre_profit_200y_summary.json。
-注意：该对照定位于 pack v0.4（M2.7）；运行前请确保 packs/ussr_1922/pack.yaml 为 v0.4，
-否则会在当前 pack 版本上重新计算（脚本会在 note 中记录 pack_version）。
+注意：归档 artifacts/ussr_1922/v0.4_m27/pre_profit_200y_summary.json 的 M2.7 数值
+（config_hash=bba368ed…）只在 commit 2c6101f（pack v0.4、M2.7 代码）可复现；在更高版本
+（如 v0.5/M2.8）运行本脚本会得到当前模型的 pre-profit 对照，结果 note 会记录实际 pack_version。
 """
 from __future__ import annotations
 from pathlib import Path
@@ -55,8 +56,9 @@ def main() -> None:
     ls = np.array([r["labor_share"] for r in rows])
     cfg = resolved_config(pk, sc, None)
     out = {
-        "note": "M2.7 pre-profit comparison: investment_profit_sensitivity=0, 1922 start, 200y, seed=42",
-        "model": "socsim M2.7 without profit-investment channel (M2.7 pre-profit comparison)",
+        "note": (f"pre-profit comparison on pack v{pk.meta.version}: investment_profit_sensitivity=0, "
+                 "1922 start, 200y, seed=42; M2.7 archive requires commit 2c6101f/pack v0.4"),
+        "model": f"socsim pack v{pk.meta.version} without profit-investment channel (pre-profit comparison)",
         "pack_version": pk.meta.version,
         "config_hash": config_hash(cfg),
         "seed": 42, "years": args.max_years,

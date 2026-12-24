@@ -59,6 +59,8 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
             "debt_to_gdp": float(ns.B / max(ns.Y_total_prev_val, 1e-12)),
             "household_debt_to_gdp": float(rec["household_debt_to_gdp"][0]),
             "household_assets_to_gdp": float(rec["household_assets_to_gdp"][0]),
+            "excess_demand_gap": float(rec["excess_demand_gap"][0]),
+            "xi_mean": float(np.mean(rec["xi_total"])),
             "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
             "P_peasant": float(rec["P"][0]),
         })
@@ -80,6 +82,8 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
         "max_deficit_abs": float(max(abs(r["deficit_to_gdp"]) for r in rows)),
         "max_household_debt_ratio": float(max(r["household_debt_to_gdp"] for r in rows)),
         "max_household_assets_ratio": float(max(r["household_assets_to_gdp"] for r in rows)),
+        "max_excess_demand_gap": float(max(r["excess_demand_gap"] for r in rows)),
+        "min_xi_mean": float(min(r["xi_mean"] for r in rows)),
         "resource_min": float(min(r["resource_ratio"] for r in rows)),
         "peasant_min": float(min(r["P_peasant"] for r in rows)),
         "negative_growth_quarters": int(np.sum(dq < 0.0)),

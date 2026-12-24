@@ -48,14 +48,14 @@ def test_ussr_pack_validates_and_anchors():
     # M2.7：家庭债务存量参数（初始 0，上限 0.60×年化可支配收入）与利润—投资渠道
     assert rb.household_debt_0_to_gdp == pytest.approx(0.0)
     assert rb.household_debt_limit_ratio == pytest.approx(0.60)
-    assert rb.investment_profit_sensitivity == pytest.approx(0.8)
+    assert rb.investment_profit_sensitivity == pytest.approx(1.2)
     assert rb.profit_share_target == pytest.approx(0.42)
-    # M2.8：家庭金融资产（初始 0，存款利率 = 0.5×市场利率 r，财富年消费率 4%，季度储蓄率目标 1%）
+    # M2.8：家庭金融资产（初始 0，存款利率 = 0.5×市场利率 r，财富年消费率 4%，年储蓄率目标 4%）
     assert rb.household_assets_0_to_gdp == pytest.approx(0.0)
     assert rb.household_asset_interest_share == pytest.approx(0.5)
     assert rb.household_wealth_consumption_rate_annual == pytest.approx(0.04)
     assert rb.household_asset_erosion_coef == pytest.approx(0.0)
-    assert rb.household_saving_rate_target == pytest.approx(0.01)
+    assert rb.household_saving_rate_target == pytest.approx(0.04)
     assert rb.household_saving_rate_transition_years == pytest.approx(8.0)
 
 

@@ -547,6 +547,10 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     Ycap_f = ev_cap["Y_act"]
     Ypot_f_val = float(np.dot(state.p, Ycap_f))
     Ypot_total_val = Ypot_f_val + float(state.p[pi]) * Yp
+    # 当前就业下的实际产能（与 Step 4 生产同一口径）；Step 4 复用此 ev_now，避免重复求解。
+    ev_now = evaluate_meso(grid, base, p, state.L, state.KC, state.KA, theta_t, state.ad_prev,
+                           state.alpha, t=t_eval, phi=phi_t, x=x_t, g_i=logA_vec,
+                           kappa=kappa_t, sw=sw)
 
     # ---- Step 2: 投资需求（基于上一期实际/需求，且以容量为锚）
     exp_cap = max(0.0, float(rb.capacity_expansion_cap))
@@ -680,9 +684,11 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     else:
         NX_req = np.zeros(ni)
 
-    # M2.8：投资作为“消费/政府优先后的剩余”吸收市场潜在供给（计划经济中投资是余额；
-    # 避免统一 xi 把家庭消费压到收入以下造成虚假强制储蓄与货币幻觉积累）。
-    # 口径：市场供给 = 正式潜在产出 + 小农市场销售 Qm（不含小农自给消费 C_own）；需求按 p 计量。
+    # M2.8：投资作为“消费/政府优先后的剩余”吸收市场供给（计划经济中投资是余额；
+    # 避免统一 xi 把家庭消费压到收入以下造成过大强制储蓄与货币幻觉积累）。
+    # 口径：市场供给潜力 = 充分就业潜在产出 Ypot_f（含失业者 L_full 的产能）+ 小农市场销售 Qm
+    #（不含小农自给消费 C_own）；需求按 p 计量。注意：当前实际产出受 state.L 限制（Step4），
+    # 因此留有的残差缺口 ≈ 就业—产能缺口（含部门错配），对应一部分强制储蓄（见 docs/m28 §4）。
     Ypot_market_val = Ypot_f_val + float(state.p[pi]) * Qm
     C_basic_val_curr = float(np.dot(state.p, C_req))
     G_val_req = float(np.dot(state.p, G_req))
@@ -704,9 +710,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     Yd_f = D_formal
 
     # ---- Step 4: 正式生产/配给/规则 R（市场化总供给 = 正式 + 小农销售）
-    ev = evaluate_meso(grid, base, p, state.L, state.KC, state.KA, theta_t, state.ad_prev,
-                       state.alpha, t=t_eval, phi=phi_t, x=x_t, g_i=logA_vec,
-                       kappa=kappa_t, sw=sw)
+    ev = ev_now
     Yact_f = ev["Y_act"]
     Y_f = np.minimum(Yd_f, Yact_f)
     xi_f = np.where(Yd_f > 0, Y_f / np.where(Yd_f > 0, Yd_f, 1.0), 1.0)

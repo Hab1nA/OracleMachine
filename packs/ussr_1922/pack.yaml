@@ -1070,9 +1070,9 @@ data:
     household_asset_interest_share: 0.5
     household_wealth_consumption_rate_annual: 0.04
     household_asset_erosion_coef: 0.0
-    household_saving_rate_target: 0.01
+    household_saving_rate_target: 0.04
     household_saving_rate_transition_years: 8.0
-    investment_profit_sensitivity: 0.8
+    investment_profit_sensitivity: 1.2
     profit_share_target: 0.42
 params:
   sigma:

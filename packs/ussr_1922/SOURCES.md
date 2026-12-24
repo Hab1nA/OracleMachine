@@ -96,14 +96,14 @@ M2.5/M2.6 的家庭 LES 允许单季消费超过可支配收入（`household_cre
 - 启用利润—投资渠道 `investment_profit_sensitivity=0.8`、`profit_share_target=0.42`（Kalecki/Goodwin，C 级一般先验）：抵消低目标集合路径被家庭债务小扰动推入的高失业/高债务病态均衡；基准 200 年产出变化约 −1.4%（38,572→38,044），集合 8/8 恢复通过；
 - 200 年结果：家庭债务 1929Q3 金额峰值 224.8 亿元（占当季 GDP 50.3%，比率峰值 51.3% 在 1928Q4），1934Q4 归零；实际产出 343.3→约 3.80 万亿元/季，劳动份额约 52.4–59.7%，门禁 8/8 通过。详见 `docs/m27_household_debt.md`。
 
-## 8. v0.5：M2.8 家庭金融资产、储蓄倾向与投资余额闭合
+## 8. v0.5：M2.8 家庭金融资产、储蓄率过渡与投资余额闭合
 
-第四轮独立审查发现 M2.7 有两处相互关联的闭合缺口：(1) 家庭债务还清后正储蓄被 `D_next=max(0,D−ΣS_h)` 丢弃，家庭跨期预算只有负债端没有资产端；(2) 1922 基期标定的 LES 储蓄率 `s_d` 全为负（均值 −0.119/季），而投资需求（上限 40% 潜在产出）+ 消费 + 政府长期超过市场潜在供给，模型靠统一配给 `xi≈0.8` 强制压缩消费——M2.7 后期的正储蓄是强制储蓄而非家庭储蓄行为。v0.5 增加：
+第三、四轮独立审查发现 M2.7 / M2.8 初稿的闭合与口径问题：(1) 家庭债务还清后正储蓄被 `D_next=max(0,D−ΣS_h)` 丢弃，家庭跨期预算缺少资产端；(2) 1922 基期标定的 LES 储蓄率 `s_d` 全为负（按工资份额加权 −0.138/季），而投资需求 + 消费 + 政府长期超过市场供给，模型靠统一配给 `xi≈0.8` 压缩消费；(3) `s_d` 每季按季度收入储蓄，年储蓄/年收入 = `s_d`，初稿把 0.01 误写为 4%/年；(4) 投资余额上限用含全部失业者的 `Ypot_f(L_full)`，残差缺口本质是就业—产能缺口+部门错配，仍产生强制储蓄。v0.5 实现：
 
-- `PackRealism.household_assets_0_to_gdp=0.0`、`household_asset_interest_share=0.5`（存款利率 ≈ 1%/年）、`household_wealth_consumption_rate_annual=0.04`（生命周期 4% 规则）、`household_asset_erosion_coef=0.0`（repressed-inflation 侵蚀机制保留但默认关闭）、`household_saving_rate_target=0.01`（季度口径 ≈ 4%/年）、`household_saving_rate_transition_years=8.0`（C 级一般先验，非 1922 年统计）；
+- `PackRealism.household_assets_0_to_gdp=0.0`、`household_asset_interest_share=0.5`（存款利率 ≈ 1%/年）、`household_wealth_consumption_rate_annual=0.04`（生命周期 4% 规则）、`household_asset_erosion_coef=0.0`（repressed-inflation 侵蚀机制保留、USSR 关闭）、`household_saving_rate_target=0.04`（年储蓄/年收入 **4%/年**）、`household_saving_rate_transition_years=8.0`、`investment_profit_sensitivity=1.2`（由 0.8 提高以稳定低目标集合路径）（均 C 级一般先验，非 1922 年统计）；
 - 状态 `household_assets`、`interest_a_d_prev`；家庭净金融资产 `F=A−D` 闭合：`F_next=F_prev+S_h−erosion`，正储蓄先偿债、有余积累资产，负储蓄先动用资产、不足再增加债务；`A` 与 `D` 不并存；
-- 资产利息由企业 NOS 在股息/留存前支付（`NOS_pay = NOS − interest_a`，不截断零下限以免极端冲击下破坏部门会计恒等式），按工资收入份额分摊并计入家庭应税收入；
-- `s_d` 从 1922 基期负值按 8 年向 1%/季过渡（发展/收入上升 → 储蓄率上升）；消费预算加入财富年动用 4%；
-- **投资余额闭合**：Step 3 在消费/政府需求之后，以市场潜在供给 `Ypot_market = Ypot_f + p·Qm`（不含小农自给）减去消费（基本价）与政府/NX 需求作为投资上限，把 `D_inv` 按比例缩放；统一配给缺口从 ~24% 降至残差 ~2%–3%（`xi_mean≈0.97–0.98`），消除“虚假强制储蓄”；
-- I5 改为净金融资产闭合检查，I12 增加 `A≥0` 与 `A·D=0`，I7 为 `ΣS_h−erosion+S_f+S_gov=I+NX`；run 脚本记录 `household_assets*`、`G_plan_share`、`xi_mean`、`excess_demand_gap`；
-- `PackRealism.labor_share_target` schema 范围收紧为 [0.50, 0.65]（M2.8 宽范围边界探针 0.48–0.65 发现 <0.50 低反馈角失败后）；200 年结果、集合与敏感性详见 `docs/m28_household_assets.md`、`docs/ussr_1922_long_run.md`（归档 `artifacts/ussr_1922/v0.5_m28/`）。
+- 资产利息由企业 NOS 在股息/留存前支付（`NOS_pay = NOS − interest_a`，不截断零下限），按工资收入份额分摊并计入家庭应税收入；
+- `s_d` 从 1922 基期负值按 8 年向 4%/年过渡（约 1933 年过零）；消费预算加入财富年动用 4%；
+- **投资余额闭合**：Step 3 在消费/政府需求之后，以潜在市场供给 `Ypot_market = Ypot_f(L_full) + p·Qm`（不含小农自给）减去消费（基本价）与政府/NX 需求作为投资上限，把 `D_inv` 按比例缩放；统一配给缺口从 ~24% 降至 ~2%–3.2%，但残差仍为就业—产能缺口+部门错配，仍产生强制储蓄（已在文档披露与分解）；
+- I5 改为净金融资产闭合检查，I12 增加 `A≥0` 与 `A·D=0`，I7 为 `ΣS_h−erosion+S_f+S_gov=I+NX`；run 脚本记录 `household_assets*`、`interest_a_total`、`erosion_h_total`、`S_h_total`、`Ydisp_total`、`G_plan_share`、`xi_mean`、`excess_demand_gap`；ensemble/sensitivity 输出 `max_household_assets_ratio`、`max_excess_demand_gap`、`min_xi_mean`；
+- `PackRealism.labor_share_target` schema 范围收紧为 [0.50, 0.65]（v0.4 为 [0.48,0.65]；低目标角对机制敏感）；200 年结果、集合与敏感性详见 `docs/m28_household_assets.md`、`docs/ussr_1922_long_run.md`（归档 `artifacts/ussr_1922/v0.5_m28/`）。

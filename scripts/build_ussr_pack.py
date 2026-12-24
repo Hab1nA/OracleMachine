@@ -354,19 +354,20 @@ def build() -> dict:
             "household_debt_limit_ratio": 0.60,
             # M2.8 家庭金融资产（储蓄/银行债权）：初始 0；存款利率 = 0.5×市场利率 r
             #（r=0.5%/季 ≈ 2%/年 → 存款约 1%/年）；生命周期财富年消费率 4%（4% 规则）；
-            # 储蓄率（注意 s_d 为季度口径：0.01/季 ≈ 4%/年）从 1922 基期标定的负值向 1%/季
-            # 目标按 8 年过渡（发展/收入上升 → 储蓄率上升）；侵蚀系数 0（保留机制；投资为
-            # 消费/政府后的剩余，见 realism Step 3）
+            # 储蓄率（s_d 每季按季度收入储蓄，年储蓄/年收入 = s_d；目标 0.04 = 4%/年）从 1922 基期
+            # 标定的负值向 4%/年目标按 8 年过渡（发展/收入上升 → 储蓄率上升）；侵蚀系数 0
+            #（保留机制；投资为消费/政府后的剩余，见 realism Step 3）
             "household_assets_0_to_gdp": 0.0,
             "household_asset_interest_share": 0.5,
             "household_wealth_consumption_rate_annual": 0.04,
             "household_asset_erosion_coef": 0.0,
-            "household_saving_rate_target": 0.01,
+            "household_saving_rate_target": 0.04,
             "household_saving_rate_transition_years": 8.0,
             # M2.7 利润—投资（Kalecki/Goodwin）渠道：利润份额低于目标时减少投资、
-            # 高于目标时增加投资（目标 0.42、敏感度 0.8；C 级一般先验）。它抑制低工资
-            # 需求体制下“工资↓→需求↓→失业↑”的单一反馈，集合低目标路径不再失真。
-            "investment_profit_sensitivity": 0.8,
+            # 高于目标时增加投资（目标 0.42；C 级一般先验）。M2.8 将敏感度由 0.8 提高到 1.2：
+            # 在家庭 4%/年储蓄目标降低消费需求后，抑制低工资需求体制下
+            # “工资↓→需求↓→失业↑”的反馈，使标准 32 种子集合恢复全部通过。
+            "investment_profit_sensitivity": 1.2,
             "profit_share_target": 0.42,
         },
     }

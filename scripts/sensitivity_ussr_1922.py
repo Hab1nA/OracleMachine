@@ -38,6 +38,9 @@ def run_variant(pk, years=40):
             "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
             "debt_to_gdp": float(rec["debt_to_gdp"][0]),
             "household_debt_to_gdp": float(rec["household_debt_to_gdp"][0]),
+            "household_assets_to_gdp": float(rec["household_assets_to_gdp"][0]),
+            "excess_demand_gap": float(rec["excess_demand_gap"][0]),
+            "xi_mean": float(np.mean(rec["xi_total"])),
             "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
         })
         st = ns
@@ -54,6 +57,9 @@ def run_variant(pk, years=40):
         "debt_ratio_min": min(r["debt_to_gdp"] for r in rows),
         "debt_ratio_max": max(r["debt_to_gdp"] for r in rows),
         "household_debt_ratio_max": max(r["household_debt_to_gdp"] for r in rows),
+        "household_assets_ratio_max": max(r["household_assets_to_gdp"] for r in rows),
+        "max_excess_demand_gap": max(r["excess_demand_gap"] for r in rows),
+        "min_xi_mean": min(r["xi_mean"] for r in rows),
         "resource_min": min(r["resource_ratio"] for r in rows),
         "gates_all_pass": g.get("all_pass"),
     }
@@ -75,8 +81,8 @@ def _variant_rb(rb, name: str):
         "resource_stress": rb.model_copy(update={"resource_stock_quarters": 10000.0}),
         "wage_unemployment_more_sensitive": rb.model_copy(update={"wage_beta_u": 0.20}),
         # M2.8 新参数的稳健性变体（不进入默认 8 变体列表；用 --variants 显式运行）
-        "saving_target_low": rb.model_copy(update={"household_saving_rate_target": 0.005}),
-        "saving_target_high": rb.model_copy(update={"household_saving_rate_target": 0.02}),
+        "saving_target_low": rb.model_copy(update={"household_saving_rate_target": 0.02}),
+        "saving_target_high": rb.model_copy(update={"household_saving_rate_target": 0.06}),
         "saving_transition_slow": rb.model_copy(update={"household_saving_rate_transition_years": 20.0}),
         "wealth_draw_none": rb.model_copy(update={"household_wealth_consumption_rate_annual": 0.0}),
         "asset_interest_none": rb.model_copy(update={"household_asset_interest_share": 0.0}),
