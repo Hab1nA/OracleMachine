@@ -14,7 +14,7 @@ import time
 import numpy as np
 
 from socsim.accounting import InvariantViolation
-from socsim.pack import load_pack
+from socsim.pack import load_pack, validate_pack, validate_scenario
 from socsim.realism import (_initial_state_realism, _quarter_eval_realism,
                            plausibility_gates)
 from socsim.schema import Horizon, Scenario
@@ -30,9 +30,11 @@ def main() -> None:
     ap.add_argument("--progress-every", type=int, default=20)
     args = ap.parse_args()
     pk = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
-    scenario = Scenario.model_construct(
-        name="ussr_1922 independent long run (M2.5 realism)", pack=pk.meta.name, seed=42,
-        horizon=Horizon.model_construct(start_year=1922, years=args.max_years), cards=[])
+    validate_pack(pk)
+    scenario = Scenario(
+        name="ussr_1922 independent long run (M2.6 realism)", pack=pk.meta.name, seed=42,
+        horizon=Horizon(start_year=1922, years=args.max_years), cards=[])
+    validate_scenario(scenario, pk, engine="meso")
     state, ctx = _initial_state_realism(pk, scenario)
     T = ctx["T"]
     OUT.mkdir(parents=True, exist_ok=True)
@@ -173,6 +175,11 @@ def main() -> None:
                                               "quarters_run", "elapsed_sec")},
                      ensure_ascii=False, indent=2))
     print("plausibility gates all_pass =", gates.get("all_pass"))
+    hard_fail = str(stop_reason).startswith(
+        ("invariant_violation", "runtime_breakdown", "numerical_divergence", "systemic_collapse"))
+    if (not gates.get("all_pass")) or hard_fail:
+        raise SystemExit(
+            f"run failed verification: stop_reason={stop_reason}, gates_all_pass={gates.get('all_pass')}")
 
 
 if __name__ == "__main__":
