@@ -349,16 +349,19 @@ def build() -> dict:
             "fiscal_debt_feedback": 1.20,
             "max_deficit_ratio": 0.10,
             "household_credit_limit": 0.20,
+            # M2.7 家庭资产负债表：初始债务/GDP=0；债务上限=0.60×年化可支配收入（C 级一般先验）
+            "household_debt_0_to_gdp": 0.0,
+            "household_debt_limit_ratio": 0.60,
         },
     }
     pack = {
         "meta": {
             "name": "ussr_1922",
-            "version": "0.3",
+            "version": "0.4",
             "base_year": 1922,
             "schema_version": 2,
             "description": (
-                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.3，M2.5 二元经济 + M2.6 结构需求/工资目标）："
+                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.4，M2.5 二元经济 + M2.6 结构需求/工资目标 + M2.7 家庭债务存量）："
                 "人口约 1.41 亿（1920 年 1.368 亿 + 一般增长先验）、GDP 人均约 974 2011 国际元"
                 "（Maddison 2020 对 1922 起点的估计）、总就业约 6,000 万（正式部门 1,863 万 + "
                 "小农家庭 4,137 万）；农业占主导；所有结构/参数为 C 级历史占位或一般社会科学先验；"

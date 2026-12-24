@@ -225,6 +225,9 @@ class PackRealism(BaseModel):
     max_deficit_ratio: float = Field(default=0.10, ge=0.0, le=0.5)
     # 消费/家庭
     household_credit_limit: float = Field(default=0.20, ge=0.0, le=2.0)
+    # M2.7 家庭资产负债表：初始家庭债务/GDP、家庭债务上限（相对年化可支配收入 4·Ydisp）
+    household_debt_0_to_gdp: float = Field(default=0.0, ge=0.0, le=2.0)
+    household_debt_limit_ratio: float = Field(default=0.60, ge=0.0, le=2.0)
 
 
 class PackData(BaseModel):

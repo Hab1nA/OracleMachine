@@ -95,6 +95,8 @@ def main() -> None:
             "total_labor_mixed_share": (W_total + Yp) / max(y, 1e-12),
             "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
             "debt_to_gdp": float(rec["debt_to_gdp"][0]),
+            "household_debt": float(rec["household_debt"][0]),
+            "household_debt_to_gdp": float(rec["household_debt_to_gdp"][0]),
             "P_peasant": float(rec["P"][0]), "E_formal": float(rec["E_formal"][0]),
             "U": float(rec["U"][0]), "NLF": float(rec["NLF"][0]), "Pop": pop,
             "peasant_share": float(rec["peasant_share"][0]),
@@ -158,6 +160,7 @@ def main() -> None:
             "min_resource_ratio": min((r["resource_ratio"] for r in rows), default=None),
             "max_abs_deficit_to_gdp": max((abs(r["deficit_to_gdp"]) for r in rows), default=None),
             "max_abs_debt_to_gdp": max((abs(r["debt_to_gdp"]) for r in rows), default=None),
+            "max_household_debt_to_gdp": max((r["household_debt_to_gdp"] for r in rows), default=None),
         },
     }
     (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),

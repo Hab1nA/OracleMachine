@@ -59,6 +59,7 @@ class RealismState:
     fiscal_mult_prev: float
     deficit_ratio_prev: float
     t_w_eff_prev: np.ndarray
+    household_debt: float    # 家庭部门未偿债务（亿元，实际量）
 
 
 def _annual_growth_path(start_annual: float, floor_annual: float, decay_years: float, T: int) -> np.ndarray:
@@ -307,6 +308,7 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
     # 初始 Y_demand_prev（正式部门基期）与总产出
     Y_demand_prev = Y0_f.copy()
     Y_total_prev_val = total_Y0
+    D_h0 = float(rb.household_debt_0_to_gdp) * total_Y0
 
     state = RealismState(
         L=grid.L0.copy(), w=grid.w0.copy(), KC=KC0, KA=KA0, p=np.ones(ni),
@@ -317,7 +319,7 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         Y_f_prev=Y0_f.copy(), Y_demand_prev=Y_demand_prev.copy(),
         Y_expect=Y0_f.copy(), Y_total_prev_val=Y_total_prev_val, R_stock=R0, tau_c_prev=tau_c0.copy(),
         sep_backlog=np.zeros_like(grid.L0), fiscal_mult_prev=fiscal_mult0,
-        deficit_ratio_prev=0.0, t_w_eff_prev=t_w_base.copy(),
+        deficit_ratio_prev=0.0, t_w_eff_prev=t_w_base.copy(), household_debt=D_h0,
     )
     ctx = dict(
         grid=grid, base=base, p=p, d=d, ni=ni, no=no, T=T, start=scenario.horizon.start_year,
@@ -394,9 +396,11 @@ def _checks_realism(q: dict) -> list[Check]:
                             float(np.dot(q["p"], q["Cr"] + q["Gr"] + q["NXr"] + q["I_real"]))
                             + q["C_own_val"])
     checks.append(Check("I4", max(r4_market, r4_total)))
-    # I5: 家庭可支配收入 = 市场消费 + 储蓄
+    # I5: 家庭可支配收入 = 市场消费 + 储蓄；家庭债务存量 = 前期债务 − 储蓄（不为负）
     r5 = float(np.max(np.abs(q["Ydisp"] - (q["C_m"] + q["S_h"])) /
                       np.maximum(1.0, np.abs(q["Ydisp"]))))
+    r5 = max(r5, rel_residual(q["household_debt_next"],
+                              max(0.0, q["household_debt_prev"] - float(np.sum(q["S_h"])))))
     checks.append(Check("I5", r5))
     # I6: 政府债务
     checks.append(Check("I6", rel_residual(q["B_next"], q["B_prev"] + q["Def"])))
@@ -437,6 +441,7 @@ def _checks_realism(q: dict) -> list[Check]:
         float(max(0.0, float(np.max(q["ad"] - 1.0)))),
         float(max(0.0, float(np.max(q["alpha"] - 1.0)))),
         float(max(0.0, -q["Yp"])), float(max(0.0, q["Qm_eff"] - q["Yp"] - 1e-12)),
+        float(max(0.0, -q["household_debt_next"])),
     )
     checks.append(Check("I12", b))
     # I13: 劳动时间/工资
@@ -586,13 +591,20 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         0.10, 2.5))
     t_w_eff = np.clip(ctx["t_w_base"] * fiscal_mult, 0.0, 1.0)
     den_tax = np.maximum(1.0 - state.t_w_eff_prev, 1e-6)
-    yd_for_les = state.Ydisp_prev * (1.0 - t_w_eff) / den_tax
+    # M2.7：家庭债务存量利息（按收入份额分摊），并计入当期消费预算与债务上限。
+    debt_interest_h = float(p["r"]) * max(state.household_debt, 0.0)
+    debt_interest_d = debt_interest_h * ctx["sigma_W"]
+    yd_for_les = np.maximum(0.0, state.Ydisp_prev * (1.0 - t_w_eff) / den_tax - debt_interest_d)
     C_d = _les_demand(yd_for_les, state.p, tau_c_t, ctx["gamma"], ctx["beta"], ctx["s_d"])
-    # 家庭借贷上限：市场消费不超过 (1+credit_limit)*当前预期可支配收入
+    # 家庭借贷上限：(1) 单季消费 ≤ (1+credit_limit)·可支配收入；
+    # (2) 债务存量 ≤ debt_limit_ratio·4·可支配收入（年化 4 季），余额决定可用净借贷。
     C_val = float(np.dot((1.0 + tau_c_t) * state.p, C_d.sum(axis=0)))
     ydisp_val = float(np.sum(yd_for_les))
-    max_C_val = (1.0 + float(rb.household_credit_limit)) * max(ydisp_val, 0.0)
-    if C_val > max_C_val > 0:
+    debt_limit_val = float(rb.household_debt_limit_ratio) * 4.0 * max(ydisp_val, 0.0)
+    debt_headroom = max(0.0, debt_limit_val - max(state.household_debt, 0.0))
+    max_C_val = min((1.0 + float(rb.household_credit_limit)) * max(ydisp_val, 0.0),
+                    max(ydisp_val, 0.0) + debt_headroom)
+    if C_val > max_C_val and C_val > 0:
         C_d = C_d * (max_C_val / C_val)
     C_req = C_d.sum(axis=0)
 
@@ -898,15 +910,21 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     taxable_d = W_d + Yp_cash_d + div_d + interest_d + Tr_d
     # t_w_eff 已在 Step 3 按债务率目标 + 赤字上限罚项计算
     T_direct_d = t_w_eff * taxable_d
-    Ydisp = taxable_d - T_direct_d
+    # M2.7：家庭债务利息（按收入份额分摊），利息收入归国家银行/政府，保持部门闭合。
+    interest_h = float(p["r"]) * max(state.household_debt, 0.0)
+    interest_h_d = interest_h * ctx["sigma_W"]
+    Ydisp = taxable_d - T_direct_d - interest_h_d
     C_m_d = np.sum((1.0 + tau_c_t)[None, :] * p_new[None, :] * C_d_real, axis=1)
     S_h = Ydisp - C_m_d
+    S_h_total = float(S_h.sum())
+    # 负储蓄增加家庭债务；正储蓄先偿还债务；债务不为负（不假设家庭金融财富下限）。
+    debt_next = max(0.0, state.household_debt - S_h_total)
     T_direct = float(T_direct_d.sum())
     T_t = T_direct + T_tc + T_A_val
-    Def = G_val + Tr_total + r_debt * state.B - T_t
+    Def = G_val + Tr_total + r_debt * state.B - T_t - interest_h
     B_next = state.B + Def
     S_f_gross = float(ctx["ret_eff"]) * NOS + float(DEP.sum())
-    S_gov = T_t - G_val - Tr_total - r_debt * state.B
+    S_gov = T_t - G_val - Tr_total - r_debt * state.B + interest_h
     W_bar = w_bar_new
     H = 13.0 * float(p["h_base"]) * phi_t * E_f_curr
 
@@ -936,6 +954,8 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         I_real=I_real, W=W_i, GOS=GOS, T_A=T_A_i, p=p_new, ad=ad_t, alpha=state.alpha,
         Ydisp=Ydisp, C_m=C_m_d, S_h=S_h, B_next=B_next, B_prev=state.B, Def=Def,
         S_f_gross=S_f_gross, S_gov=S_gov,
+        household_debt_next=debt_next, household_debt_prev=state.household_debt,
+        interest_h=interest_h,
         KC_next=KC_next, KA_next=KA_next, KC=state.KC, KA=state.KA,
         I_C_real=I_C_real, I_A_real=I_A_real, delta_C=delta_C, delta_A=delta_A,
         Y_market_val=Y_market_val, Y_total_val=Y_total_val,
@@ -961,7 +981,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         Y_total_prev_val=Y_total_val, R_stock=R_next, tau_c_prev=tau_c_t,
         sep_backlog=sep_backlog_next,
         fiscal_mult_prev=fiscal_mult, deficit_ratio_prev=Def / max(Y_total_val, 1e-12),
-        t_w_eff_prev=t_w_eff,
+        t_w_eff_prev=t_w_eff, household_debt=debt_next,
     )
     rec = {
         "Y": Y_f, "Yact": Yact_f, "Yd": Yd_f, "u": u_cap, "xi": xi_f, "ED": ED_f,
@@ -975,6 +995,9 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         "capital_share": np.array([float(GOS.sum()) / max(Y_f_val, 1e-12)]),
         "Ydisp": Ydisp, "C_m_total": np.array([float(C_m_d.sum())]),
         "S_h_total": np.array([float(S_h.sum())]),
+        "household_debt": np.array([debt_next]),
+        "household_debt_to_gdp": np.array([debt_next / max(Y_total_val, 1e-12)]),
+        "interest_h_total": np.array([interest_h]),
         "T_stock": np.array([T_stock_t]), "w_bar": np.array([W_bar]),
         "L_ind": state.L.sum(axis=1), "H_ind": 13.0 * float(p["h_base"]) * phi_t * state.L.sum(axis=1),
         "Y_market": Y_market, "Y_market_val": np.array([Y_market_val]),
@@ -1015,6 +1038,7 @@ def plausibility_gates(rows: list[dict]) -> dict:
     ls = _vals("labor_share", "ls")
     d = _vals("deficit_to_gdp", "defr")
     by = _vals("debt_to_gdp", "B_over_Y", "BY")
+    hd = _vals("household_debt_to_gdp")
     R = _vals("resource_ratio", "R")
     Y = _vals("Y_total", "Ytotal")
     pop = _vals("pop", "Pop")
@@ -1027,6 +1051,8 @@ def plausibility_gates(rows: list[dict]) -> dict:
     add("labor_share_bounded", ls, (not ls) or (min(ls) >= 0.35 and max(ls) <= 0.75), "0.35 <= labor_share <= 0.75")
     add("fiscal_deficit_bounded", d, (not d) or (max(abs(x) for x in d) <= 0.20), "|deficit/GDP| <= 0.20")
     add("debt_ratio_bounded", by, (not by) or (max(abs(x) for x in by) <= 2.0), "|debt/GDP| <= 2.0")
+    add("household_debt_bounded", hd, (not hd) or (min(hd) >= 0.0 and max(hd) <= 1.5),
+        "0 <= household_debt/GDP <= 1.5")
     add("resource_not_exhausted", R, (not R) or (min(R) >= 0.10),
         "resource_ratio >= 0.10 (at least 10% stock remains)")
     add("output_positive", Y, (not Y) or (min(Y) > 0.0), "Y_total > 0")
@@ -1084,6 +1110,7 @@ def run_realistic(pack: Pack, scenario: Scenario, *, _max_years: int | None = No
             "labor_share": float(series["labor_share"][i, 0]),
             "deficit_to_gdp": float(series["deficit_to_gdp"][i, 0]),
             "debt_to_gdp": float(series["debt_to_gdp"][i, 0]),
+            "household_debt_to_gdp": float(series["household_debt_to_gdp"][i, 0]),
             "resource_ratio": float(series["R_ratio"][i, 0]),
         })
     meta["plausibility"] = plausibility_gates(gate_rows)
