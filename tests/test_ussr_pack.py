@@ -19,7 +19,7 @@ def test_ussr_pack_validates_and_anchors():
     validate_pack(pk)
     assert pk.meta.name == "ussr_1922" and pk.meta.base_year == 1922
     assert pk.meta.schema_version == 2
-    assert pk.meta.version == "0.3"
+    assert pk.meta.version == "0.4"
     assert len(pk.industries) == 10 and len(pk.occupations) == 12
     rb = pk.data.realism
     assert rb is not None and rb.peasant_industry == "农业与林业"
@@ -45,6 +45,9 @@ def test_ussr_pack_validates_and_anchors():
     assert sum(pk.data.consumption.beta[5:]) > 0.50
     assert sum(pk.data.consumption.beta) == pytest.approx(1.0)
     assert all(g > 0.0 for g in pk.data.consumption.gamma)
+    # M2.7：家庭债务存量参数（初始 0，上限 0.60×年化可支配收入）
+    assert rb.household_debt_0_to_gdp == pytest.approx(0.0)
+    assert rb.household_debt_limit_ratio == pytest.approx(0.60)
 
 
 def test_ussr_slice_and_meso_run(tmp_path):

@@ -45,6 +45,7 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
             "labor_share": float(rec["labor_share"][0]),
             "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
             "debt_to_gdp": float(ns.B / max(ns.Y_total_prev_val, 1e-12)),
+            "household_debt_to_gdp": float(rec["household_debt_to_gdp"][0]),
             "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
             "P_peasant": float(rec["P"][0]),
         })
@@ -64,6 +65,7 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
         "unemployment_max": float(u.max()), "unemployment_mean": float(u.mean()),
         "max_debt_ratio_abs": float(max(abs(r["debt_to_gdp"]) for r in rows)),
         "max_deficit_abs": float(max(abs(r["deficit_to_gdp"]) for r in rows)),
+        "max_household_debt_ratio": float(max(r["household_debt_to_gdp"] for r in rows)),
         "resource_min": float(min(r["resource_ratio"] for r in rows)),
         "peasant_min": float(min(r["P_peasant"] for r in rows)),
         "negative_growth_quarters": int(np.sum(dq < 0.0)),

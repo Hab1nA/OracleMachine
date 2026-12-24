@@ -18,6 +18,7 @@ from socsim.pack import load_pack, validate_pack, validate_scenario
 from socsim.realism import (_initial_state_realism, _quarter_eval_realism,
                            plausibility_gates)
 from socsim.schema import Horizon, Scenario
+from socsim.runner import config_hash, resolved_config
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "runs" / "ussr_1922_200y_realism"
@@ -142,9 +143,12 @@ def main() -> None:
                 break
 
     gates = plausibility_gates(rows)
+    cfg = resolved_config(pk, scenario, None)
     summary = {
-        "model": "socsim M2.5 realism (dual economy + wage-productivity + stabilizers)",
-        "pack": "ussr_1922", "initial_year": 1922, "max_years": args.max_years,
+        "model": "socsim M2.7 realism (dual economy + wage-productivity + Engel + household debt)",
+        "pack": "ussr_1922", "pack_version": pk.meta.version,
+        "config_hash": config_hash(cfg),
+        "initial_year": 1922, "max_years": args.max_years,
         "stop_reason": stop_reason, "stop_year": stop_year, "stop_quarter": stop_quarter,
         "quarters_run": len(rows), "elapsed_sec": round(time.time() - t0, 1),
         "initial": rows[0] if rows else None,

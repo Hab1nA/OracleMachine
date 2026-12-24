@@ -213,3 +213,25 @@ def test_plausibility_gates_fail_on_empty_missing_or_nonfinite():
     bad_missing = [dict(r) for r in good]
     del bad_missing[1]["labor_share"]
     assert plausibility_gates(bad_missing)["all_pass"] is False
+
+
+def test_realism_household_debt_stock_closes_and_is_bounded():
+    """M2.7：家庭负储蓄形成债务存量；利息/偿还/上限闭合；门禁覆盖家庭债务。"""
+    pk, sc = _scenario(years=12)
+    res = run_realistic(pk, sc)
+    assert all(c.ok for _q, ch in res.checks for c in ch)
+    assert res.meta["plausibility"]["all_pass"] is True
+    hd = res.series["household_debt"][:, 0]
+    ratio = res.series["household_debt_to_gdp"][:, 0]
+    assert np.all(hd >= -1e-9) and float(hd.max()) > 0.0
+    assert np.all(ratio >= 0.0) and float(ratio.max()) <= 1.5
+    # 家庭债务上限：不超过 debt_limit_ratio×4×可支配收入（数值小误差）
+    limit = float(pk.data.realism.household_debt_limit_ratio)
+    ydisp = res.series["Ydisp"].sum(axis=1)
+    assert np.all(hd <= limit * 4.0 * ydisp + 1e-4)
+    # 初始债务非零时也可闭合
+    rb = pk.data.realism.model_copy(update={"household_debt_0_to_gdp": 0.3})
+    pk2 = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb})})
+    r2 = run_realistic(pk2, _scenario(years=2)[1])
+    assert all(c.ok for _q, ch in r2.checks for c in ch)
+    assert np.all(r2.series["household_debt"] >= -1e-9)

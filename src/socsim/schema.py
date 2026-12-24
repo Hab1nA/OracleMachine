@@ -527,7 +527,7 @@ Card = Annotated[
 class Horizon(BaseModel):
     model_config = ConfigDict(extra="forbid")
     start_year: int
-    years: int = Field(ge=1, le=50)
+    years: int = Field(ge=1, le=200)  # 200 年仅用于长程历史独立推演（M2.5/M2.6）
 
 
 class Counterfactual(BaseModel):

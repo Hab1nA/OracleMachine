@@ -37,6 +37,7 @@ def run_variant(pk, years=40):
             "labor_share": float(rec["labor_share"][0]),
             "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
             "debt_to_gdp": float(rec["debt_to_gdp"][0]),
+            "household_debt_to_gdp": float(rec["household_debt_to_gdp"][0]),
             "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
         })
         st = ns
@@ -52,6 +53,7 @@ def run_variant(pk, years=40):
         "unemployment_max": max(r["unemployment_rate"] for r in rows),
         "debt_ratio_min": min(r["debt_to_gdp"] for r in rows),
         "debt_ratio_max": max(r["debt_to_gdp"] for r in rows),
+        "household_debt_ratio_max": max(r["household_debt_to_gdp"] for r in rows),
         "resource_min": min(r["resource_ratio"] for r in rows),
         "gates_all_pass": g.get("all_pass"),
     }
