@@ -355,7 +355,7 @@ def test_realism_saving_rate_transition_and_residual_investment():
     # t=0 过渡因子为 0：首季消费与 M2.7 固定 s_d 行为一致（基期锚点不变）
     assert float(r_t.series["C_m_total"][0, 0]) == pytest.approx(
         float(r_n.series["C_m_total"][0, 0]), rel=1e-9)
-    # 两年内储蓄率向 1%/季过渡，目标组消费低于固定负 s_d 组
+    # 两年内储蓄率向 4%/年（0.04/季）过渡，目标组消费低于固定负 s_d 组
     assert float(r_t.series["C_m_total"][-1, 0]) < float(r_n.series["C_m_total"][-1, 0])
     # 投资余额闭合：总超额需求缺口 < 5%（M2.7 统一配给下约 20%+）
     assert float(r_t.series["excess_demand_gap"].max()) < 0.05

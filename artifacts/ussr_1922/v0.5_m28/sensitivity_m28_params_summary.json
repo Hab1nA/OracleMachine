@@ -110,5 +110,25 @@
       "gates_all_pass": true,
       "elapsed_sec": 516.8
     }
+  },
+  "variant_params": {
+    "saving_target_low": {
+      "household_saving_rate_target": 0.02
+    },
+    "saving_target_high": {
+      "household_saving_rate_target": 0.06
+    },
+    "saving_transition_slow": {
+      "household_saving_rate_transition_years": 20.0
+    },
+    "wealth_draw_none": {
+      "household_wealth_consumption_rate_annual": 0.0
+    },
+    "asset_interest_none": {
+      "household_asset_interest_share": 0.0
+    },
+    "erosion_on": {
+      "household_asset_erosion_coef": 0.04
+    }
   }
 }

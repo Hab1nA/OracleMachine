@@ -7,7 +7,7 @@
 
 可用参数（用于可复核的扩展集合，例如 32 种子/宽范围）：
   --seeds 42-73 --years 60 --jobs 16 --out-dir runs/ussr_1922_ensemble_32
-  --seeds 100-131 --target-range 0.48,0.65 --feedback-range 0.5,1.0 \
+  --seeds 100-131 --target-range 0.50,0.65 --feedback-range 0.5,1.0 \
     --migration-range 0.05,0.14 --tfp-range 0.014,0.026 --resource-range 10000,50000
 """
 from __future__ import annotations
@@ -106,7 +106,7 @@ def _sample_rb(base_rb, seed: int, ranges: dict, years: int):
     for k, (lo, hi) in ranges.items():
         upd[k] = float(rng.uniform(lo, hi))
     # 用 model_validate 而非 model_copy(update=...)：后者跳过 pydantic 约束（如
-    # labor_share_target 的 [0.48, 0.65]），会让 CLI --target-range 绕过 schema 下界。
+    # labor_share_target 的 [0.50, 0.65]），会让 CLI --target-range 绕过 schema 下界。
     return type(base_rb).model_validate({**base_rb.model_dump(), **upd})
 
 

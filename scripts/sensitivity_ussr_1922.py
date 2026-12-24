@@ -66,31 +66,37 @@ def run_variant(pk, years=40):
     return out
 
 
-def _variant_rb(rb, name: str):
-    variants = {
-        "baseline": rb,
-        "tfp_low": rb.model_copy(update={
+def _variant_updates(rb):
+    """返回各变体的参数覆盖字典（写入 summary 的 variant_params 以便归档自解释）。"""
+    return {
+        "baseline": {},
+        "tfp_low": {
             "tfp_growth_initial_annual": rb.tfp_growth_initial_annual * 0.75,
-            "tfp_growth_floor_annual": rb.tfp_growth_floor_annual * 0.75}),
-        "tfp_high": rb.model_copy(update={
+            "tfp_growth_floor_annual": rb.tfp_growth_floor_annual * 0.75},
+        "tfp_high": {
             "tfp_growth_initial_annual": rb.tfp_growth_initial_annual * 1.25,
-            "tfp_growth_floor_annual": rb.tfp_growth_floor_annual * 1.25}),
-        "labor_share_high": rb.model_copy(update={"labor_share_target": 0.60}),
-        "labor_share_low": rb.model_copy(update={"labor_share_target": 0.50}),
-        "migration_slow": rb.model_copy(update={"migration_search_rate": 0.05}),
-        "resource_stress": rb.model_copy(update={"resource_stock_quarters": 10000.0}),
-        "wage_unemployment_more_sensitive": rb.model_copy(update={"wage_beta_u": 0.20}),
-        # M2.8 新参数的稳健性变体（不进入默认 8 变体列表；用 --variants 显式运行）
-        "saving_target_low": rb.model_copy(update={"household_saving_rate_target": 0.02}),
-        "saving_target_high": rb.model_copy(update={"household_saving_rate_target": 0.06}),
-        "saving_transition_slow": rb.model_copy(update={"household_saving_rate_transition_years": 20.0}),
-        "wealth_draw_none": rb.model_copy(update={"household_wealth_consumption_rate_annual": 0.0}),
-        "asset_interest_none": rb.model_copy(update={"household_asset_interest_share": 0.0}),
-        "erosion_on": rb.model_copy(update={"household_asset_erosion_coef": 0.04}),
+            "tfp_growth_floor_annual": rb.tfp_growth_floor_annual * 1.25},
+        "labor_share_high": {"labor_share_target": 0.60},
+        "labor_share_low": {"labor_share_target": 0.50},
+        "migration_slow": {"migration_search_rate": 0.05},
+        "resource_stress": {"resource_stock_quarters": 10000.0},
+        "wage_unemployment_more_sensitive": {"wage_beta_u": 0.20},
+        # M2.8 新参数的稳健性变体（不进入默认 8 变体；用 --variants 显式运行）
+        "saving_target_low": {"household_saving_rate_target": 0.02},
+        "saving_target_high": {"household_saving_rate_target": 0.06},
+        "saving_transition_slow": {"household_saving_rate_transition_years": 20.0},
+        "wealth_draw_none": {"household_wealth_consumption_rate_annual": 0.0},
+        "asset_interest_none": {"household_asset_interest_share": 0.0},
+        "erosion_on": {"household_asset_erosion_coef": 0.04},
     }
-    if name not in variants:
+
+
+def _variant_rb(rb, name: str):
+    updates = _variant_updates(rb)
+    if name not in updates:
         raise KeyError(name)
-    return variants[name]
+    upd = updates[name]
+    return rb if not upd else rb.model_copy(update=upd)
 
 
 def _run_variant_job(job):
@@ -146,9 +152,11 @@ def main() -> None:
     if errors:
         raise SystemExit(f"sensitivity variants failed with exceptions: {errors}")
     out_dir.mkdir(parents=True, exist_ok=True)
+    ups = _variant_updates(base.data.realism)
     (out_dir / "summary.json").write_text(json.dumps({
         "note": f"{years}-year directional sensitivity; not a confidence interval and not fitted to post-1922 history",
         "elapsed_sec": round(time.time() - t0, 1),
+        "variant_params": {name: ups[name] for name in names},
         "variants": results,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print("wrote", out_dir / "summary.json")

@@ -146,5 +146,31 @@
       "gates_all_pass": true,
       "elapsed_sec": 522.2
     }
+  },
+  "variant_params": {
+    "baseline": {},
+    "tfp_low": {
+      "tfp_growth_initial_annual": 0.015,
+      "tfp_growth_floor_annual": 0.003
+    },
+    "tfp_high": {
+      "tfp_growth_initial_annual": 0.025,
+      "tfp_growth_floor_annual": 0.005
+    },
+    "labor_share_high": {
+      "labor_share_target": 0.6
+    },
+    "labor_share_low": {
+      "labor_share_target": 0.5
+    },
+    "migration_slow": {
+      "migration_search_rate": 0.05
+    },
+    "resource_stress": {
+      "resource_stock_quarters": 10000.0
+    },
+    "wage_unemployment_more_sensitive": {
+      "wage_beta_u": 0.2
+    }
   }
 }

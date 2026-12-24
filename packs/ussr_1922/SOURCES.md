@@ -105,5 +105,5 @@ M2.5/M2.6 的家庭 LES 允许单季消费超过可支配收入（`household_cre
 - 资产利息由企业 NOS 在股息/留存前支付（`NOS_pay = NOS − interest_a`，不截断零下限），按工资收入份额分摊并计入家庭应税收入；
 - `s_d` 从 1922 基期负值按 8 年向 4%/年过渡（约 1933 年过零）；消费预算加入财富年动用 4%；
 - **投资余额闭合**：Step 3 在消费/政府需求之后，以潜在市场供给 `Ypot_market = Ypot_f(L_full) + p·Qm`（不含小农自给）减去消费（基本价）与政府/NX 需求作为投资上限，把 `D_inv` 按比例缩放；统一配给缺口从 ~24% 降至 ~2%–3.2%，但残差仍为就业—产能缺口+部门错配，仍产生强制储蓄（已在文档披露与分解）；
-- I5 改为净金融资产闭合检查，I12 增加 `A≥0` 与 `A·D=0`，I7 为 `ΣS_h−erosion+S_f+S_gov=I+NX`；run 脚本记录 `household_assets*`、`interest_a_total`、`erosion_h_total`、`S_h_total`、`Ydisp_total`、`G_plan_share`、`xi_mean`、`excess_demand_gap`；ensemble/sensitivity 输出 `max_household_assets_ratio`、`max_excess_demand_gap`、`min_xi_mean`；
+- I5 改为净金融资产闭合检查，I12 增加 `A≥0` 与 `A·D=0`，I7 为 `ΣS_h−erosion+S_f+S_gov=I+NX`；run 脚本记录 `household_assets*`、`interest_a_total`、`erosion_h_total`、`S_h_total`、`Ydisp_total`、`G_plan_share`、`xi_mean`、`excess_demand_gap`；ensemble 输出 `max_household_assets_ratio`、`max_excess_demand_gap`、`min_xi_mean`；sensitivity 输出 `household_assets_ratio_max`、`max_excess_demand_gap`、`min_xi_mean` 与 `variant_params`；
 - `PackRealism.labor_share_target` schema 范围收紧为 [0.50, 0.65]（v0.4 为 [0.48,0.65]；低目标角对机制敏感）；200 年结果、集合与敏感性详见 `docs/m28_household_assets.md`、`docs/ussr_1922_long_run.md`（归档 `artifacts/ussr_1922/v0.5_m28/`）。
