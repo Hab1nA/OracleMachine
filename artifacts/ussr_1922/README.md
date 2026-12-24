@@ -12,6 +12,7 @@
 - `ensemble32_wide50_summary.json`：宽范围 32 种子（schema 合法范围 target 0.50–0.65；其余同；**32/32 门禁通过**；elapsed 160.6s；增速 3.11–4.44%、劳动份额 48.0–69.6%、失业峰值 6.87–14.28%、政府债务绝对值 ≤30.89%、家庭债务/GDP ≤56.3%、家庭资产/GDP ≤1.37×、资源≥92.99%、最大回撤 −1.39%～−2.98%）。
 - `sensitivity_200y_summary.json`：200 年敏感性 8 变体（8/8 门禁通过；elapsed 501.5s；baseline 与主轨迹一致；增速 2.09–2.58%、劳动份额 49.17–64.32%、失业峰值 7.08–11.68%、政府债务/GDP −15.9%～+25.0%、家庭债务/GDP ≤53.7%、资源剩余 ≥67.9%）。
 - `sensitivity_m28_params_summary.json`：M2.8 新参数 6 变体（saving_target 0.005/0.02、transition 20 年、wealth_draw 0、asset_interest 0、erosion 0.04；6/6 门禁通过；elapsed 379.8s；增速 2.39–2.40%、失业峰值 8.30–9.02%、家庭债务/GDP 峰值 ≤65.8%、资源剩余 ≥88.72%）。
+- `policy_cards_smoke_summary.json`：40 年政策卡烟雾测试（income_tax×1.1、gov_spending+2pp、consumption_tax+5pp、minimum_wage 年增 2%；4/4 门禁通过；elapsed 16.7s；增速 4.01–4.02%、失业峰值 8.91–9.99%）。
 
 复现命令（在仓库根目录）：
 

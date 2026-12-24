@@ -1,0 +1,78 @@
+{
+  "note": "40-year policy-card smoke test on 1922 environment; not a historical forecast",
+  "elapsed_sec": 16.7,
+  "variants": {
+    "income_tax_x1.1": {
+      "card": {
+        "type": "policy.income_tax",
+        "multiplier": 1.1,
+        "start_year": 1922
+      },
+      "years": 40,
+      "Y_final": 1650.2902594645516,
+      "annual_growth": 0.04010352545247042,
+      "labor_share_min": 0.5263309525869768,
+      "labor_share_max": 0.5751028177966342,
+      "unemployment_max": 0.09993413203485506,
+      "max_debt_ratio_abs": 0.18810784993701374,
+      "household_debt_ratio_max": 0.43505859458439466,
+      "resource_min": 0.9898195318544464,
+      "gates_all_pass": true,
+      "gates_failed": []
+    },
+    "gov_spending_plus2pp": {
+      "card": {
+        "type": "policy.gov_spending",
+        "delta_gdp_share": 0.02,
+        "start_year": 1922
+      },
+      "years": 40,
+      "Y_final": 1654.4877630083286,
+      "annual_growth": 0.04010344926790954,
+      "labor_share_min": 0.5243136635156098,
+      "labor_share_max": 0.5751662652465629,
+      "unemployment_max": 0.09139544445686998,
+      "max_debt_ratio_abs": 0.26277305166569004,
+      "household_debt_ratio_max": 0.3764894964862502,
+      "resource_min": 0.9897906633182599,
+      "gates_all_pass": true,
+      "gates_failed": []
+    },
+    "consumption_tax_plus5pp": {
+      "card": {
+        "type": "policy.consumption_tax",
+        "delta_rate": 0.05,
+        "start_year": 1922
+      },
+      "years": 40,
+      "Y_final": 1656.0495088191951,
+      "annual_growth": 0.04022313278593881,
+      "labor_share_min": 0.5272194759691773,
+      "labor_share_max": 0.5751355345651431,
+      "unemployment_max": 0.09936959727774412,
+      "max_debt_ratio_abs": 0.21211255332810713,
+      "household_debt_ratio_max": 0.46047600121418286,
+      "resource_min": 0.9898077842715268,
+      "gates_all_pass": true,
+      "gates_failed": []
+    },
+    "minimum_wage_growth_2pct": {
+      "card": {
+        "type": "policy.minimum_wage",
+        "annual_growth": 0.02,
+        "start_year": 1922
+      },
+      "years": 40,
+      "Y_final": 1658.4046669432228,
+      "annual_growth": 0.04015806368586916,
+      "labor_share_min": 0.5241046024629807,
+      "labor_share_max": 0.5752186398360547,
+      "unemployment_max": 0.08914849707238132,
+      "max_debt_ratio_abs": 0.19818102215234867,
+      "household_debt_ratio_max": 0.38291245086957215,
+      "resource_min": 0.9896454575705586,
+      "gates_all_pass": true,
+      "gates_failed": []
+    }
+  }
+}
