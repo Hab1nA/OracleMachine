@@ -19,7 +19,7 @@ def test_ussr_pack_validates_and_anchors():
     validate_pack(pk)
     assert pk.meta.name == "ussr_1922" and pk.meta.base_year == 1922
     assert pk.meta.schema_version == 2
-    assert pk.meta.version == "0.4"
+    assert pk.meta.version == "0.5"
     assert len(pk.industries) == 10 and len(pk.occupations) == 12
     rb = pk.data.realism
     assert rb is not None and rb.peasant_industry == "农业与林业"
@@ -50,6 +50,13 @@ def test_ussr_pack_validates_and_anchors():
     assert rb.household_debt_limit_ratio == pytest.approx(0.60)
     assert rb.investment_profit_sensitivity == pytest.approx(0.8)
     assert rb.profit_share_target == pytest.approx(0.42)
+    # M2.8：家庭金融资产（初始 0，存款利率 = 0.5×市场利率 r，财富年消费率 4%，季度储蓄率目标 1%）
+    assert rb.household_assets_0_to_gdp == pytest.approx(0.0)
+    assert rb.household_asset_interest_share == pytest.approx(0.5)
+    assert rb.household_wealth_consumption_rate_annual == pytest.approx(0.04)
+    assert rb.household_asset_erosion_coef == pytest.approx(0.0)
+    assert rb.household_saving_rate_target == pytest.approx(0.01)
+    assert rb.household_saving_rate_transition_years == pytest.approx(8.0)
 
 
 def test_ussr_slice_and_meso_run(tmp_path):

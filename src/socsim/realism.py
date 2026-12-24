@@ -1,4 +1,4 @@
-"""M2.5–M2.7 中观现实主义层（可选，由 pack.data.realism 启用）。
+"""M2.5–M2.8 中观现实主义层（可选，由 pack.data.realism 启用）。
 
 在 M2 网格内核之上加入：
 - 二元经济：正式部门网格 + 小农家庭部门（土地约束、自给消费/市场销售、劳动力迁移）；
@@ -7,7 +7,8 @@
 - 劳动市场：正式/小农部门流量、失业与吸收、匹配与技能距离；
 - 需求结构（M2.6）：Engel 一致的 LES 边际预算份额、政府支出构成先验（不再等于增加值份额）；
 - 投资：基于平滑预期产出与容量上限的资本存量调整；M2.7 启用利润—投资（Kalecki/Goodwin）渠道；
-- 家庭资产负债表（M2.7）：家庭债务存量、利息、偿还与信贷上限；
+- 家庭资产负债表（M2.7/M2.8）：家庭债务存量、利息、偿还与信贷上限；家庭金融资产存量
+  （储蓄/银行债权，按存款利率计息并由企业 NOS 支付）、净金融资产 F=A−D 闭合；
 - 财政：逆周期政府购买 + 债务/GDP 反馈 + 支出上限；
 - 技术/人口/资源：TFP/技术能力/人口增长递减路径，资源存量与稀缺约束；
 - 合理性门禁 `plausibility_gates`（空/缺键/NaN 严格判失败）。
@@ -65,6 +66,8 @@ class RealismState:
     t_w_eff_prev: np.ndarray
     household_debt: float    # 家庭部门未偿债务（亿元，实际量）
     interest_h_d_prev: np.ndarray  # 上期已扣除的家庭债务利息（分位，用于避免重复扣息）
+    household_assets: float  # 家庭部门金融资产（储蓄/银行债权，亿元，实际量）
+    interest_a_d_prev: np.ndarray  # 上期计入的家庭资产利息（分位，用于避免重复计息）
 
 
 def _annual_growth_path(start_annual: float, floor_annual: float, decay_years: float, T: int) -> np.ndarray:
@@ -241,6 +244,8 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         factor = C0_market_sum / max(_cons_market(sbar_eff), 1e-12)
         Ydisp_raw = Ydisp_raw * factor
     s_d = np.clip(sbar_eff * g_s, -0.999, 0.999)
+    sbar0 = float(sbar_eff)
+    g_s_vec = np.asarray(g_s, float)
     Ydisp_prev = Ydisp_raw
     t_w_base = np.clip(t_w * tax_scale, 0.0, 1.0)
 
@@ -314,6 +319,11 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
     Y_demand_prev = Y0_f.copy()
     Y_total_prev_val = total_Y0
     D_h0 = float(rb.household_debt_0_to_gdp) * total_Y0
+    A_h0 = float(rb.household_assets_0_to_gdp) * total_Y0
+    # 初始状态按净金融头寸净额化：家庭不会同时持有存款与未偿债务
+    if D_h0 > 0.0 and A_h0 > 0.0:
+        net_h0 = A_h0 - D_h0
+        A_h0, D_h0 = max(net_h0, 0.0), max(-net_h0, 0.0)
 
     state = RealismState(
         L=grid.L0.copy(), w=grid.w0.copy(), KC=KC0, KA=KA0, p=np.ones(ni),
@@ -325,14 +335,16 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         Y_expect=Y0_f.copy(), Y_total_prev_val=Y_total_prev_val, R_stock=R0, tau_c_prev=tau_c0.copy(),
         sep_backlog=np.zeros_like(grid.L0), fiscal_mult_prev=fiscal_mult0,
         deficit_ratio_prev=0.0, t_w_eff_prev=t_w_base.copy(), household_debt=D_h0,
-        interest_h_d_prev=np.zeros_like(sigma_W),
+        interest_h_d_prev=np.zeros_like(sigma_W), household_assets=A_h0,
+        interest_a_d_prev=np.zeros_like(sigma_W),
     )
     ctx = dict(
         grid=grid, base=base, p=p, d=d, ni=ni, no=no, T=T, start=scenario.horizon.start_year,
         pol=pol, rb=rb, pi=pi, po=po, Y0_f=Y0_f, Y_f0_sum=Y_f0_sum, total_Y0=total_Y0,
         P0=P0, Yp0=Yp0, G_share=G_share, g_share=g_share, sigma_W=sigma_W,
         sigma_adult=sigma_adult, sigma_pen=sigma_pen, sigma_ub=sigma_ub,
-        omega_K=omega_K, omega_B=omega_B, s_d=s_d, gamma=gamma, beta=beta,
+        omega_K=omega_K, omega_B=omega_B, s_d=s_d, sbar0=sbar0, g_s=g_s_vec,
+        gamma=gamma, beta=beta,
         tau_c0=tau_c0, t_w_base=t_w_base, w_bar0=w_bar0, tax_scale=tax_scale,
         base_labor_share=labor_share0, ret_eff=ret_eff, R0=R0, pop_path=pop_path, logA_path=logA_path,
         theta_path=theta_path, qA_path=qA_path, rA_path=rA_path,
@@ -402,16 +414,17 @@ def _checks_realism(q: dict) -> list[Check]:
                             float(np.dot(q["p"], q["Cr"] + q["Gr"] + q["NXr"] + q["I_real"]))
                             + q["C_own_val"])
     checks.append(Check("I4", max(r4_market, r4_total)))
-    # I5: 家庭可支配收入 = 市场消费 + 储蓄；家庭债务存量 = 前期债务 − 储蓄（不为负）
+    # I5: 家庭可支配收入 = 市场消费 + 储蓄；家庭净金融资产 F=A−D 闭合（F_next = F_prev + ΣS_h − erosion）
     r5 = float(np.max(np.abs(q["Ydisp"] - (q["C_m"] + q["S_h"])) /
                       np.maximum(1.0, np.abs(q["Ydisp"]))))
-    r5 = max(r5, rel_residual(q["household_debt_next"],
-                              max(0.0, q["household_debt_prev"] - float(np.sum(q["S_h"])))))
+    r5 = max(r5, rel_residual(q["household_assets_next"] - q["household_debt_next"],
+                              q["household_assets_prev"] - q["household_debt_prev"]
+                              + float(np.sum(q["S_h"])) - q["erosion"]))
     checks.append(Check("I5", r5))
     # I6: 政府债务
     checks.append(Check("I6", rel_residual(q["B_next"], q["B_prev"] + q["Def"])))
-    # I7: 储蓄—投资
-    lhs = float(np.sum(q["S_h"])) + q["S_f_gross"] + q["S_gov"]
+    # I7: 储蓄—投资（家庭储蓄中由通胀侵蚀的部分不形成可贷资金；对应 seigniorage 计入 S_gov）
+    lhs = float(np.sum(q["S_h"])) - q["erosion"] + q["S_f_gross"] + q["S_gov"]
     rhs = float(np.dot(q["p"], q["I_real"])) + q["NX_val"]
     checks.append(Check("I7", rel_residual(lhs, rhs)))
     # I8: 资本存量
@@ -448,6 +461,8 @@ def _checks_realism(q: dict) -> list[Check]:
         float(max(0.0, float(np.max(q["alpha"] - 1.0)))),
         float(max(0.0, -q["Yp"])), float(max(0.0, q["Qm_eff"] - q["Yp"] - 1e-12)),
         float(max(0.0, -q["household_debt_next"])),
+        float(max(0.0, -q["household_assets_next"])),
+        float(max(0.0, min(q["household_assets_next"], q["household_debt_next"]))),
     )
     checks.append(Check("I12", b))
     # I13: 劳动时间/工资
@@ -603,22 +618,40 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         0.10, 2.5))
     t_w_eff = np.clip(ctx["t_w_base"] * fiscal_mult, 0.0, 1.0)
     den_tax = np.maximum(1.0 - state.t_w_eff_prev, 1e-6)
+    # 家庭储蓄倾向：1922 年基期为负（生存型负储蓄/初始债务），按 transition_years 向
+    # household_saving_rate_target 指数过渡（发展/收入上升 → 储蓄率上升，C 级一般先验）。
+    if rb.household_saving_rate_target is None:
+        s_d_t = ctx["s_d"]
+    else:
+        frac = 1.0 - float(np.exp(-t / max(4.0 * float(rb.household_saving_rate_transition_years), 1e-9)))
+        sbar_t = ctx["sbar0"] + (float(rb.household_saving_rate_target) - ctx["sbar0"]) * frac
+        s_d_t = np.clip(sbar_t * ctx["g_s"], -0.999, 0.999)
     # M2.7：家庭债务存量利息（按收入份额分摊），并计入当期消费预算与债务上限。
-    # state.Ydisp_prev 已扣除上期利息（见 Step 10），先加回上期利息再按新税率缩放，
-    # 然后只扣当期利息，避免债务存续期重复扣息。
+    # M2.8：家庭资产（储蓄/银行债权）按 r·share 计息，由企业 NOS 支付并计入可支配收入；
+    # 生命周期财富效应：按 household_wealth_consumption_rate_annual 每年动用资产消费。
+    # 固定价格/短缺经济下持续超额需求造成强制储蓄；repressed inflation 侵蚀资产（见 Step 10）。
     debt_interest_h = float(p["r"]) * max(state.household_debt, 0.0)
     debt_interest_d = debt_interest_h * ctx["sigma_W"]
+    asset_interest_h = float(p["r"]) * float(rb.household_asset_interest_share) * max(
+        state.household_assets, 0.0)
+    asset_interest_d = asset_interest_h * ctx["sigma_W"]
+    wealth_draw_h = _quarter_growth(float(rb.household_wealth_consumption_rate_annual)) * max(
+        state.household_assets, 0.0)
+    wealth_draw_d = wealth_draw_h * ctx["sigma_W"]
     yd_gross_prev = state.Ydisp_prev + state.interest_h_d_prev
-    yd_for_les = np.maximum(0.0, yd_gross_prev * (1.0 - t_w_eff) / den_tax - debt_interest_d)
-    C_d = _les_demand(yd_for_les, state.p, tau_c_t, ctx["gamma"], ctx["beta"], ctx["s_d"])
-    # 家庭借贷上限：(1) 单季消费 ≤ (1+credit_limit)·可支配收入；
+    taxable_prev_approx = yd_gross_prev / den_tax + (asset_interest_d - state.interest_a_d_prev)
+    yd_for_les = np.maximum(0.0, taxable_prev_approx * (1.0 - t_w_eff) - debt_interest_d) \
+        + wealth_draw_d
+    C_d = _les_demand(yd_for_les, state.p, tau_c_t, ctx["gamma"], ctx["beta"], s_d_t)
+    # 家庭借贷/资产缓冲上限：(1) 单季消费 ≤ (1+credit_limit)·可支配收入 + 可动用资产；
     # (2) 债务存量 ≤ debt_limit_ratio·4·可支配收入（年化 4 季），余额决定可用净借贷。
     C_val = float(np.dot((1.0 + tau_c_t) * state.p, C_d.sum(axis=0)))
     ydisp_val = float(np.sum(yd_for_les))
+    assets_avail = max(state.household_assets, 0.0)
     debt_limit_val = float(rb.household_debt_limit_ratio) * 4.0 * max(ydisp_val, 0.0)
     debt_headroom = max(0.0, debt_limit_val - max(state.household_debt, 0.0))
-    max_C_val = min((1.0 + float(rb.household_credit_limit)) * max(ydisp_val, 0.0),
-                    max(ydisp_val, 0.0) + debt_headroom)
+    max_C_val = min((1.0 + float(rb.household_credit_limit)) * max(ydisp_val, 0.0) + assets_avail,
+                    max(ydisp_val, 0.0) + assets_avail + debt_headroom)
     if C_val > max_C_val and C_val > 0:
         C_d = C_d * (max_C_val / C_val)
     C_req = C_d.sum(axis=0)
@@ -646,6 +679,21 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         NX_req = nx_share * Ypot_total_val * np.asarray(d.demand.NX_share, float) / np.maximum(state.p, 1e-12)
     else:
         NX_req = np.zeros(ni)
+
+    # M2.8：投资作为“消费/政府优先后的剩余”吸收市场潜在供给（计划经济中投资是余额；
+    # 避免统一 xi 把家庭消费压到收入以下造成虚假强制储蓄与货币幻觉积累）。
+    # 口径：市场供给 = 正式潜在产出 + 小农市场销售 Qm（不含小农自给消费 C_own）；需求按 p 计量。
+    Ypot_market_val = Ypot_f_val + float(state.p[pi]) * Qm
+    C_basic_val_curr = float(np.dot(state.p, C_req))
+    G_val_req = float(np.dot(state.p, G_req))
+    NX_val_req = float(np.dot(state.p, NX_req))
+    resid_I = max(0.0, Ypot_market_val - C_basic_val_curr - G_val_req - NX_val_req)
+    D_inv_val_cur = float(np.dot(state.p, D_inv))
+    if D_inv_val_cur > resid_I + 1e-12 and D_inv_val_cur > 0:
+        fac_I = resid_I / D_inv_val_cur
+        I_C_des = I_C_des * fac_I
+        I_A_des = I_A_des * fac_I
+        D_inv = D_inv * fac_I
 
     D = C_req + D_inv + G_req + NX_req
     # 小农市场销售与农业需求：优先使用小农销售，剩余由正式农业供给
@@ -915,8 +963,13 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
 
     W_d = ctx["sigma_W"] * W_total
     Yp_cash_d = np.asarray(rb.peasant_income_weights, float) * Qm_eff_val
-    div_d = (1.0 - share_equal) * ctx["omega_K"] * (1.0 - float(ctx["ret_eff"])) * NOS \
-        + share_equal * ctx["sigma_adult"] * (1.0 - float(ctx["ret_eff"])) * NOS
+    # M2.8：家庭资产利息由企业 NOS 支付（储蓄通过银行体系转化为企业外部融资），
+    # 先扣利息再分配股息/留存，保持私人部门收入与 I7 储蓄—投资恒等式闭合。
+    # 注意：不对 NOS_pay 做零下限——极端冲击下 NOS 可为负（折旧 > 营业盈余），
+    # 截断会破坏 GOS/NOS 的部门会计恒等式并触发 I7。
+    NOS_pay = NOS - asset_interest_h
+    div_d = (1.0 - share_equal) * ctx["omega_K"] * (1.0 - float(ctx["ret_eff"])) * NOS_pay \
+        + share_equal * ctx["sigma_adult"] * (1.0 - float(ctx["ret_eff"])) * NOS_pay
     # 债务利息：正债务支付利息；负债务（政府净金融资产）只按较低利率计息，避免无限负债务复利
     r_debt = r + 0.02 * max(0.0, b_prev_ratio - float(rb.fiscal_debt_target))
     if state.B < 0:
@@ -924,7 +977,7 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     interest_d = ctx["omega_B"] * r_debt * state.B
     Tr_d = ctx["sigma_pen"] * Tr_pen + ctx["sigma_ub"] * Tr_ub \
         + ctx["sigma_adult"] * (Tr_ubi + Tr_ret + Tr_div)
-    taxable_d = W_d + Yp_cash_d + div_d + interest_d + Tr_d
+    taxable_d = W_d + Yp_cash_d + div_d + interest_d + Tr_d + asset_interest_d
     # t_w_eff 已在 Step 3 按债务率目标 + 赤字上限罚项计算
     T_direct_d = t_w_eff * taxable_d
     # M2.7：家庭债务利息（按收入份额分摊），利息收入归国家银行/政府，保持部门闭合。
@@ -934,14 +987,31 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     C_m_d = np.sum((1.0 + tau_c_t)[None, :] * p_new[None, :] * C_d_real, axis=1)
     S_h = Ydisp - C_m_d
     S_h_total = float(S_h.sum())
-    # 负储蓄增加家庭债务；正储蓄先偿还债务；债务不为负（不假设家庭金融财富下限）。
-    debt_next = max(0.0, state.household_debt - S_h_total)
+    # M2.8：家庭净金融资产 F_h = A_h − D_h 闭合：F_next = F_prev + S_h − erosion。
+    # 正储蓄先偿债、有余则积累资产；负储蓄先动用资产、不足再增加债务（二者不并存）。
+    if S_h_total >= 0.0:
+        repay = min(state.household_debt, S_h_total)
+        debt_next = state.household_debt - repay
+        assets_pre = state.household_assets + (S_h_total - repay)
+    else:
+        draw = min(state.household_assets, -S_h_total)
+        assets_pre = state.household_assets - draw
+        debt_next = state.household_debt + (-S_h_total - draw)
+    # repressed inflation：固定价格下持续超额需求（D/Y_market > 1）造成强制储蓄，
+    # 同时对居民货币资产征隐性通胀税（侵蚀率 = coef × 超额需求缺口，C 级一般先验），
+    # 侵蚀部分作为 seigniorage 计入政府 S_gov（保持部门闭合）。
+    D_total = float(np.sum(D))
+    Y_mkt_total = max(float(np.sum(Y_market)), 1e-12)
+    excess_gap = max(0.0, D_total / Y_mkt_total - 1.0)
+    erosion_rate = min(0.5, float(rb.household_asset_erosion_coef) * excess_gap)
+    erosion_h = erosion_rate * max(assets_pre, 0.0)
+    assets_next = assets_pre - erosion_h
     T_direct = float(T_direct_d.sum())
     T_t = T_direct + T_tc + T_A_val
-    Def = G_val + Tr_total + r_debt * state.B - T_t - interest_h
+    Def = G_val + Tr_total + r_debt * state.B - T_t - interest_h - erosion_h
     B_next = state.B + Def
-    S_f_gross = float(ctx["ret_eff"]) * NOS + float(DEP.sum())
-    S_gov = T_t - G_val - Tr_total - r_debt * state.B + interest_h
+    S_f_gross = float(ctx["ret_eff"]) * NOS_pay + float(DEP.sum())
+    S_gov = T_t - G_val - Tr_total - r_debt * state.B + interest_h + erosion_h
     W_bar = w_bar_new
     H = 13.0 * float(p["h_base"]) * phi_t * E_f_curr
 
@@ -972,7 +1042,8 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         Ydisp=Ydisp, C_m=C_m_d, S_h=S_h, B_next=B_next, B_prev=state.B, Def=Def,
         S_f_gross=S_f_gross, S_gov=S_gov,
         household_debt_next=debt_next, household_debt_prev=state.household_debt,
-        interest_h=interest_h,
+        household_assets_next=assets_next, household_assets_prev=state.household_assets,
+        interest_h=interest_h, asset_interest=asset_interest_h, erosion=erosion_h,
         KC_next=KC_next, KA_next=KA_next, KC=state.KC, KA=state.KA,
         I_C_real=I_C_real, I_A_real=I_A_real, delta_C=delta_C, delta_A=delta_A,
         Y_market_val=Y_market_val, Y_total_val=Y_total_val,
@@ -999,7 +1070,8 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         sep_backlog=sep_backlog_next,
         fiscal_mult_prev=fiscal_mult, deficit_ratio_prev=Def / max(Y_total_val, 1e-12),
         t_w_eff_prev=t_w_eff, household_debt=debt_next,
-        interest_h_d_prev=interest_h_d,
+        interest_h_d_prev=interest_h_d, household_assets=assets_next,
+        interest_a_d_prev=asset_interest_d,
     )
     rec = {
         "Y": Y_f, "Yact": Yact_f, "Yd": Yd_f, "u": u_cap, "xi": xi_f, "ED": ED_f,
@@ -1016,6 +1088,11 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
         "household_debt": np.array([debt_next]),
         "household_debt_to_gdp": np.array([debt_next / max(Y_total_val, 1e-12)]),
         "interest_h_total": np.array([interest_h]),
+        "household_assets": np.array([assets_next]),
+        "household_assets_to_gdp": np.array([assets_next / max(Y_total_val, 1e-12)]),
+        "interest_a_total": np.array([asset_interest_h]),
+        "erosion_h_total": np.array([erosion_h]),
+        "excess_demand_gap": np.array([excess_gap]),
         "T_stock": np.array([T_stock_t]), "w_bar": np.array([W_bar]),
         "L_ind": state.L.sum(axis=1), "H_ind": 13.0 * float(p["h_base"]) * phi_t * state.L.sum(axis=1),
         "Y_market": Y_market, "Y_market_val": np.array([Y_market_val]),

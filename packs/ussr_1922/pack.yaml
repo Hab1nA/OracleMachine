@@ -1,11 +1,11 @@
 meta:
   name: ussr_1922
-  version: '0.4'
+  version: '0.5'
   base_year: 1922
   schema_version: 2
-  description: 1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.4，M2.5 二元经济 + M2.6 结构需求/工资目标 + M2.7 家庭债务存量/利润—投资渠道）：人口约 1.41 亿（1920 年 1.368 亿 +
-    一般增长先验）、GDP 人均约 974 2011 国际元（Maddison 2020 对 1922 起点的估计）、总就业约 6,000 万（正式部门 1,863 万 + 小农家庭 4,137 万）；农业占主导；所有结构/参数为 C 级历史占位或一般社会科学先验；不使用任何
-    1922 年后历史观测/事件/结果。
+  description: 1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.5，M2.5 二元经济 + M2.6 结构需求/工资目标 + M2.7 家庭债务存量/利润—投资渠道 + M2.8 家庭金融资产/存款利息）：人口约 1.41
+    亿（1920 年 1.368 亿 + 一般增长先验）、GDP 人均约 974 2011 国际元（Maddison 2020 对 1922 起点的估计）、总就业约 6,000 万（正式部门 1,863 万 + 小农家庭 4,137 万）；农业占主导；所有结构/参数为
+    C 级历史占位或一般社会科学先验；不使用任何 1922 年后历史观测/事件/结果。
   theory_commitment: marxian_v1
 industries:
 - 农业与林业
@@ -1066,6 +1066,12 @@ data:
     household_credit_limit: 0.2
     household_debt_0_to_gdp: 0.0
     household_debt_limit_ratio: 0.6
+    household_assets_0_to_gdp: 0.0
+    household_asset_interest_share: 0.5
+    household_wealth_consumption_rate_annual: 0.04
+    household_asset_erosion_coef: 0.0
+    household_saving_rate_target: 0.01
+    household_saving_rate_transition_years: 8.0
     investment_profit_sensitivity: 0.8
     profit_share_target: 0.42
 params:

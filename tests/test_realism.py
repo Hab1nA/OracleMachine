@@ -261,3 +261,81 @@ def test_realism_household_interest_not_double_counted():
     # 第二期预算的上期利息加回项恰好等于上期已扣利息
     assert st2.interest_h_d_prev.sum() == pytest.approx(
         float(pk.params["r"].value) * st.household_debt)
+
+
+def test_realism_household_assets_accumulate_and_close():
+    """M2.8：债务还清后正储蓄不再消失，而是积累为家庭金融资产；F=A−D 闭合。"""
+    pk, sc = _scenario(years=24)
+    res = run_realistic(pk, sc)
+    assert all(c.ok for _q, ch in res.checks for c in ch)
+    assert res.meta["plausibility"]["all_pass"] is True
+    hd = res.series["household_debt"][:, 0]
+    ha = res.series["household_assets"][:, 0]
+    sh = res.series["S_h_total"][:, 0]
+    assert np.all(ha >= -1e-9) and np.all(hd >= -1e-9)
+    assert np.all(np.minimum(ha, hd) <= 1e-6)  # 债务与资产不并存
+    # 24 年末（1945Q4）债务已归零，正储蓄形成资产
+    assert hd[-1] == pytest.approx(0.0, abs=1e-6)
+    assert ha[-1] > 0.0
+    # 每季净金融资产变动 = 家庭储蓄 − repressed-inflation 侵蚀；基期 A=D=0
+    F = ha - hd
+    dF = np.diff(np.concatenate([[0.0], F]))
+    ero = res.series["erosion_h_total"][:, 0]
+    assert np.allclose(dF, sh - ero, atol=1e-5, rtol=1e-5)
+    assert float(ero.sum()) >= 0.0
+
+
+def test_realism_household_asset_interest_and_initial_assets_close():
+    """M2.8：资产利息由企业 NOS 支付、计入家庭收入；初始资产非零时恒等式仍闭合。"""
+    pk, sc = _scenario(years=2)
+    rb = pk.data.realism.model_copy(update={
+        "household_assets_0_to_gdp": 0.5, "household_asset_interest_share": 0.5,
+        "household_asset_erosion_coef": 0.04})
+    pk2 = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb})})
+    st, ctx = _initial_state_realism(pk2, sc)
+    assert st.household_assets == pytest.approx(0.5 * ctx["total_Y0"])
+    st2, rec, ch, diag = _quarter_eval_realism(st, ctx, 0)
+    r_rate = float(pk.params["r"].value) * 0.5
+    assert np.allclose(st2.interest_a_d_prev, r_rate * st.household_assets * ctx["sigma_W"])
+    assert np.allclose(rec["interest_a_total"], [r_rate * st.household_assets])
+    assert all(c.ok for c in ch)
+    res = run_realistic(pk2, _scenario(years=2)[1])
+    assert all(c.ok for _q, ch in res.checks for c in ch)
+    assert res.meta["plausibility"]["all_pass"] is True
+    assert np.all(np.isfinite(res.series["household_assets"]))
+    assert res.series["household_assets"][-1, 0] > 0.0
+    # M2.8 repressed inflation：超额需求缺口下资产被侵蚀（seigniorage），侵蚀后资产低于无侵蚀情形
+    rb0 = rb.model_copy(update={"household_asset_erosion_coef": 0.0})
+    pk0 = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb0})})
+    r0 = run_realistic(pk0, _scenario(years=2)[1])
+    assert all(c.ok for _q, ch in r0.checks for c in ch)
+    assert float(r0.series["erosion_h_total"].sum()) == pytest.approx(0.0, abs=1e-9)
+    assert float(res.series["erosion_h_total"].sum()) > 0.0
+    assert res.series["household_assets"][-1, 0] < r0.series["household_assets"][-1, 0]
+    # 家庭净金融资产闭合含侵蚀项：F_next − F_prev = S_h − erosion
+    ha = res.series["household_assets"][:, 0]
+    hd = res.series["household_debt"][:, 0]
+    F = ha - hd
+    F0 = 0.5 * ctx["total_Y0"]
+    dF = np.diff(np.concatenate([[F0], F]))
+    assert np.allclose(dF, res.series["S_h_total"][:, 0] - res.series["erosion_h_total"][:, 0],
+                       atol=1e-5, rtol=1e-5)
+
+
+def test_realism_saving_rate_transition_and_residual_investment():
+    """M2.8：s_d 向目标储蓄率过渡（首季锚点不变）；投资余额闭合压低超额需求缺口。"""
+    pk, _ = _scenario(years=2)
+    rb_none = pk.data.realism.model_copy(update={"household_saving_rate_target": None})
+    pk_none = pk.model_copy(update={"data": pk.data.model_copy(update={"realism": rb_none})})
+    sc = _scenario(years=2)[1]
+    r_t = run_realistic(pk, sc)
+    r_n = run_realistic(pk_none, sc)
+    assert all(c.ok for _q, ch in r_t.checks for c in ch)
+    assert all(c.ok for _q, ch in r_n.checks for c in ch)
+    # t=0 过渡因子为 0：首季消费与 M2.7 固定 s_d 行为一致（基期锚点不变）
+    assert float(r_t.series["C_m_total"][0, 0]) == pytest.approx(
+        float(r_n.series["C_m_total"][0, 0]), rel=1e-9)
+    # 两年内储蓄率向 1%/季过渡，目标组消费低于固定负 s_d 组
+    assert float(r_t.series["C_m_total"][-1, 0]) < float(r_n.series["C_m_total"][-1, 0])
+    # 投资余额闭合：总超额需求缺口 < 5%（M2.7 统一配给下约 20%+）
+    assert float(r_t.series["excess_demand_gap"].max()) < 0.05

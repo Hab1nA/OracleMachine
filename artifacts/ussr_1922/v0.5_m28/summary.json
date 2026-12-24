@@ -1,0 +1,197 @@
+{
+  "model": "socsim M2.8 realism (dual economy + wage-productivity + Engel + household debt/assets + profit-investment)",
+  "pack": "ussr_1922",
+  "pack_version": "0.5",
+  "config_hash": "b9c5349bf970329d34ee82bc734e8369a81fded1665e1657264d101c48eb4fb5",
+  "initial_year": 1922,
+  "max_years": 200,
+  "stop_reason": "year_limit",
+  "stop_year": 2121,
+  "stop_quarter": 799,
+  "quarters_run": 800,
+  "elapsed_sec": 156.7,
+  "initial_state": {
+    "Y_total": 343.3340701134397,
+    "E_formal": 1862.781,
+    "P_peasant": 4137.221,
+    "U": 98.0411052631579,
+    "NLF": 2101.9568947368425,
+    "Pop": 8200.0,
+    "unemployment_rate": 0.05,
+    "labor_share": 0.49999745478598934,
+    "debt_to_gdp": 0.2,
+    "household_debt": 0.0,
+    "household_assets": 0.0,
+    "resource_ratio": 1.0
+  },
+  "first_quarter_end": {
+    "quarter": 0,
+    "year": 1922,
+    "q": 0,
+    "Y_total": 343.3340701134397,
+    "Y_formal": 211.6665701134397,
+    "Y_peasant": 131.6675,
+    "gdp_per_16plus_annual": 1668.578066008482,
+    "unemployment_rate": 0.05380480232252839,
+    "labor_share": 0.5241046024629807,
+    "capital_share": 0.4758953975370192,
+    "total_labor_mixed_share": 0.7066089406852324,
+    "deficit_to_gdp": -0.001818977847651341,
+    "debt_to_gdp": 0.19818102215234867,
+    "household_debt": 8.695535816060334,
+    "household_debt_to_gdp": 0.025326748997520913,
+    "household_assets": 0.0,
+    "household_assets_to_gdp": 0.0,
+    "household_net_worth": -8.695535816060334,
+    "P_peasant": 4097.5305421868625,
+    "E_formal": 1898.471498598965,
+    "U": 107.95540280462322,
+    "NLF": 2126.6210857019123,
+    "Pop": 8230.578529292363,
+    "peasant_share": 0.49784234821451295,
+    "w_avg": 0.05955365852669043,
+    "prod": 0.11362933705757128,
+    "K": 5374.867907182641,
+    "KA": 0.09924052884113467,
+    "resource_ratio": 0.9999666666666667,
+    "C_share": 0.6430715010738719,
+    "G_share": 0.11873172277185118,
+    "I_share": 0.23819677615427687,
+    "C_own": 98.75062499999999,
+    "G_plan_share": 0.12192291693335255,
+    "xi_mean": 0.9762752053802014,
+    "excess_demand_gap": 0.022494125911090235,
+    "agri_share": 0.5000001319051707,
+    "industry_share": 0.20000093090927176,
+    "services_share": 0.2999989371855576
+  },
+  "final": {
+    "quarter": 799,
+    "year": 2121,
+    "q": 3,
+    "Y_total": 38172.01891504973,
+    "Y_formal": 38121.01143178888,
+    "Y_peasant": 51.007483260854876,
+    "gdp_per_16plus_annual": 77608.7016225073,
+    "unemployment_rate": 0.05080423368570456,
+    "labor_share": 0.5928051934762678,
+    "capital_share": 0.4071948065237322,
+    "total_labor_mixed_share": 0.5933493088484176,
+    "deficit_to_gdp": -0.00012119392114959003,
+    "debt_to_gdp": -0.0943558200876813,
+    "household_debt": 0.0,
+    "household_debt_to_gdp": 0.0,
+    "household_assets": 70758.22648818124,
+    "household_assets_to_gdp": 1.8536673851506462,
+    "household_net_worth": 70758.22648818124,
+    "P_peasant": 206.86104999999998,
+    "E_formal": 15941.290316444958,
+    "U": 853.2328811717031,
+    "NLF": 2672.708021428316,
+    "Pop": 19674.092269044977,
+    "peasant_share": 0.010514388525333549,
+    "w_avg": 1.4191652117761484,
+    "prod": 2.3939824201843174,
+    "K": 783643.2404873905,
+    "KA": 0.04913145278123981,
+    "resource_ratio": 0.8912709646758233,
+    "C_share": 0.5070080084611468,
+    "G_share": 0.13674245819481065,
+    "I_share": 0.3562495333440427,
+    "C_own": 28.56419062607873,
+    "G_plan_share": 0.13906561834424386,
+    "xi_mean": 0.9779570240020373,
+    "excess_demand_gap": 0.026891319429307003,
+    "agri_share": 0.13300979435470853,
+    "industry_share": 0.26814075775588886,
+    "services_share": 0.5988494478894026
+  },
+  "plausibility_gates": {
+    "unemployment_bounded": {
+      "pass": true,
+      "value": {
+        "min": 0.04385738333712448,
+        "max": 0.08914849707238132,
+        "last": 0.05080423368570456
+      },
+      "criterion": "0 <= u <= 0.25"
+    },
+    "labor_share_bounded": {
+      "pass": true,
+      "value": {
+        "min": 0.5241046024629807,
+        "max": 0.594738557071957,
+        "last": 0.5928051934762678
+      },
+      "criterion": "0.35 <= labor_share <= 0.75"
+    },
+    "fiscal_deficit_bounded": {
+      "pass": true,
+      "value": {
+        "min": -0.008223159568793778,
+        "max": 0.0021272863980164565,
+        "last": -0.00012119392114959003
+      },
+      "criterion": "|deficit/GDP| <= 0.15"
+    },
+    "debt_ratio_bounded": {
+      "pass": true,
+      "value": {
+        "min": -0.14741317946704993,
+        "max": 0.19818102215234867,
+        "last": -0.0943558200876813
+      },
+      "criterion": "|debt/GDP| <= 1.5"
+    },
+    "household_debt_bounded": {
+      "pass": true,
+      "value": {
+        "min": 0.0,
+        "max": 0.38291245086957215,
+        "last": 0.0
+      },
+      "criterion": "0 <= household_debt/GDP <= 1.5"
+    },
+    "resource_not_exhausted": {
+      "pass": true,
+      "value": {
+        "min": 0.8912709646758233,
+        "max": 0.9999666666666667,
+        "last": 0.8912709646758233
+      },
+      "criterion": "resource_ratio >= 0.10 (at least 10% stock remains)"
+    },
+    "output_positive": {
+      "pass": true,
+      "value": {
+        "min": 343.3340701134397,
+        "max": 38172.01891504973,
+        "last": 38172.01891504973
+      },
+      "criterion": "Y_total > 0"
+    },
+    "long_run_growth_bounded": {
+      "pass": true,
+      "value": 0.02395659825115737,
+      "criterion": "-5%/yr <= real GDP growth <= 8%/yr"
+    },
+    "all_pass": true
+  },
+  "stats": {
+    "min_Y_total": 343.3340701134397,
+    "max_Y_total": 38172.01891504973,
+    "max_unemployment": 0.08914849707238132,
+    "max_unemployment_year": 1925,
+    "min_labor_share": 0.5241046024629807,
+    "max_labor_share": 0.594738557071957,
+    "min_peasant_labor": 206.86104999999998,
+    "max_resource_ratio": 0.9999666666666667,
+    "min_resource_ratio": 0.8912709646758233,
+    "max_abs_deficit_to_gdp": 0.008223159568793778,
+    "max_abs_debt_to_gdp": 0.19818102215234867,
+    "max_household_debt_to_gdp": 0.38291245086957215,
+    "max_household_assets_to_gdp": 1.8536673851506462,
+    "max_excess_demand_gap": 0.03378815559228521,
+    "min_xi_mean": 0.9569386902851814
+  }
+}

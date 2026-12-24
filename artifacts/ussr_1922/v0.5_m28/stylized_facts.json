@@ -1,0 +1,52 @@
+{
+  "years": [
+    1922,
+    2121
+  ],
+  "Y_total_initial": 347.1961273224652,
+  "Y_total_final": 38069.24504249989,
+  "annual_growth_200y": 0.02388517123422007,
+  "annual_growth_windows": {
+    "1922-1942": 0.03842749219338604,
+    "1942-1962": 0.04257667314237046,
+    "1962-1982": 0.035496110387722934,
+    "1982-2002": 0.028116261019786926,
+    "2002-2022": 0.022690082625885788,
+    "2022-2042": 0.018835356320977548,
+    "2042-2062": 0.01635968316346026,
+    "2062-2082": 0.014312289490822083,
+    "2082-2102": 0.012266969944952244
+  },
+  "labor_share_mean": 0.5833369136522248,
+  "labor_share_std": 0.010314343814113908,
+  "labor_share_min": 0.5398881890832739,
+  "labor_share_max": 0.5939602648750866,
+  "unemployment_mean": 0.04824244913832632,
+  "unemployment_max": 0.08849006734282741,
+  "unemployment_max_year": 1925,
+  "okun_corr_annual": -0.1562997257818883,
+  "okun_slope_growth_per_du": -0.9470222221219086,
+  "wage_productivity_corr_annual": 0.9639867875985475,
+  "wage_productivity_slope": 0.9250589442306241,
+  "wage_productivity_ratio_final_over_initial": 1.096878188384601,
+  "peasant_share_initial": 0.48868327211200047,
+  "peasant_share_final": 0.010520899255194855,
+  "peasant_share_reversal_years": 0,
+  "debt_ratio_min": -0.1473687832475142,
+  "debt_ratio_max": 0.1968866623371766,
+  "deficit_ratio_abs_max": 0.007914958545023207,
+  "resource_ratio_min": 0.8914260254636979,
+  "consumption_share_mean": 0.5412218212276396,
+  "investment_share_mean": 0.32344530826827567,
+  "government_share_mean": 0.13533287050408482,
+  "checks": {
+    "labor_share_bounded": true,
+    "wage_tracks_productivity": true,
+    "okun_direction": true,
+    "unemployment_bounded": true,
+    "fiscal_sustainable": true,
+    "resource_nonnegative": true,
+    "growth_bounded": true
+  },
+  "all_pass": true
+}

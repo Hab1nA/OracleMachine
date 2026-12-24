@@ -1,4 +1,4 @@
-"""独立推演 1922 年苏联建国环境（M2.7 现实主义层）：不含任何后续历史事件/政策卡，最长 200 年。
+"""独立推演 1922 年苏联建国环境（M2.8 现实主义层）：不含任何后续历史事件/政策卡，最长 200 年。
 
 停止条件（满足任一即停）：
 1. 模型内部崩溃：InvariantViolation（会计/供需/边界不变量失败）；
@@ -33,7 +33,7 @@ def main() -> None:
     pk = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
     validate_pack(pk)
     scenario = Scenario(
-        name="ussr_1922 independent long run (M2.7 realism)", pack=pk.meta.name, seed=42,
+        name="ussr_1922 independent long run (M2.8 realism)", pack=pk.meta.name, seed=42,
         horizon=Horizon(start_year=1922, years=args.max_years), cards=[])
     validate_scenario(scenario, pk, engine="meso")
     state, ctx = _initial_state_realism(pk, scenario)
@@ -47,6 +47,7 @@ def main() -> None:
         "labor_share": float(ctx["base_labor_share"]),
         "debt_to_gdp": float(state.B / max(ctx["total_Y0"], 1e-12)),
         "household_debt": float(state.household_debt),
+        "household_assets": float(state.household_assets),
         "resource_ratio": 1.0,
     }
     OUT.mkdir(parents=True, exist_ok=True)
@@ -111,6 +112,9 @@ def main() -> None:
             "debt_to_gdp": float(rec["debt_to_gdp"][0]),
             "household_debt": float(rec["household_debt"][0]),
             "household_debt_to_gdp": float(rec["household_debt_to_gdp"][0]),
+            "household_assets": float(rec["household_assets"][0]),
+            "household_assets_to_gdp": float(rec["household_assets_to_gdp"][0]),
+            "household_net_worth": float(rec["household_assets"][0] - rec["household_debt"][0]),
             "P_peasant": float(rec["P"][0]), "E_formal": float(rec["E_formal"][0]),
             "U": float(rec["U"][0]), "NLF": float(rec["NLF"][0]), "Pop": pop,
             "peasant_share": float(rec["peasant_share"][0]),
@@ -119,6 +123,9 @@ def main() -> None:
             "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
             "C_share": (C_val + C_own) / max(y, 1e-12), "G_share": G_val / max(y, 1e-12),
             "I_share": I_val / max(y, 1e-12), "C_own": C_own,
+            "G_plan_share": float(rec["G_plan"][0]) / max(y, 1e-12),
+            "xi_mean": float(np.mean(rec["xi_total"])),
+            "excess_demand_gap": float(rec["excess_demand_gap"][0]),
             "agri_share": agri_share, "industry_share": industry_share,
             "services_share": services_share,
         }
@@ -156,7 +163,7 @@ def main() -> None:
     gates = plausibility_gates(rows)
     cfg = resolved_config(pk, scenario, None)
     summary = {
-        "model": "socsim M2.7 realism (dual economy + wage-productivity + Engel + household debt + profit-investment)",
+        "model": "socsim M2.8 realism (dual economy + wage-productivity + Engel + household debt/assets + profit-investment)",
         "pack": "ussr_1922", "pack_version": pk.meta.version,
         "config_hash": config_hash(cfg),
         "initial_year": 1922, "max_years": args.max_years,
@@ -179,6 +186,9 @@ def main() -> None:
             "max_abs_deficit_to_gdp": max((abs(r["deficit_to_gdp"]) for r in rows), default=None),
             "max_abs_debt_to_gdp": max((abs(r["debt_to_gdp"]) for r in rows), default=None),
             "max_household_debt_to_gdp": max((r["household_debt_to_gdp"] for r in rows), default=None),
+            "max_household_assets_to_gdp": max((r["household_assets_to_gdp"] for r in rows), default=None),
+            "max_excess_demand_gap": max((r["excess_demand_gap"] for r in rows), default=None),
+            "min_xi_mean": min((r["xi_mean"] for r in rows), default=None),
         },
     }
     (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),

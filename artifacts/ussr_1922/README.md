@@ -2,27 +2,41 @@
 
 `runs/` 目录被 `.gitignore` 忽略，为使关键结果可复核，这里归档不可变摘要（JSON/CSV）。
 
-## v0.3_m26（M2.6 第二轮细化，pack v0.3；历史归档，旧阈值/model 标签）
+## v0.5_m28（M2.8 家庭金融资产/储蓄倾向 + 投资余额闭合，pack v0.5）
 
-- `200y_summary.json`、`stylized_facts.json`、`trajectory.csv`：`scripts/run_ussr_1922.py` 的 200 年（800 季）结果（提交 `4d6acdb` 后、工资 trend exp 修正前的 M2.6 快照；产出 343.3→38,234，劳动份额 52.4–59.25%）。该归档的 `model` 字段沿用当时 `M2.5` 标签，`plausibility_gates` criterion 为旧阈值（u≤0.35、deficit≤0.20、debt≤2.0），只作历史对照，最终结果见 v0.4。
-- `ensemble_summary.json`：`scripts/ensemble_ussr_1922.py` 8 路径 × 60 年（8/8 门禁通过）。
-- `sensitivity_200y_summary.json`：`scripts/sensitivity_ussr_1922.py --years 200` 8 个变体（8/8 门禁通过）。
-
-## v0.4_m27（M2.7 家庭债务存量 + 利润—投资渠道，pack v0.4）
-
-- `200y_summary.json`、`stylized_facts.json`、`trajectory.csv`：最终 200 年结果（`runs/ussr_1922_200y_realism/` 的副本）。
-- `ensemble_summary.json`：最终 8 路径 × 60 年集合（8/8 门禁通过；增速 3.98–4.48%、劳动份额 49.2–61.1%、失业峰值 7.06–8.89%、政府债务绝对值 ≤21.07%、家庭债务/GDP ≤76.5%、资源≥94.99%）。
-- `ensemble32_summary.json`：扩展 32 种子 × 60 年稳健性集合（32/32 门禁通过；增速 3.65–4.48%、劳动份额 48.9–62.6%、失业峰值 7.06–9.73%、政府债务绝对值 ≤22.11%、家庭债务/GDP ≤80.7%、资源≥94.5%）。
-- `ensemble32_wide48_summary.json`：宽范围 32 种子（seeds 100–131；target 0.48–0.65、feedback 0.5–1.0、migration 0.05–0.14、TFP 0.014–0.026、资源 10k–50k；P1 修复后 32/32 通过；增速 3.49–4.68%、劳动份额 47.9–69.3%、失业峰值 6.29–9.51%、债务≤22.76%、家庭债务/GDP≤83.3%、资源≥91.1%、最大回撤 −1.3%～−2.9%）。
-- `sensitivity_200y_summary.json`：最终 8 变体 200 年敏感性（运行完成后回填/更新）。
+- `200y_summary.json`、`stylized_facts.json`、`trajectory.csv`：最终 200 年结果（`runs/ussr_1922_200y_realism/` 副本；800 季、`stop_reason=year_limit`、elapsed 156.7s、`config_hash=b9c5349b…`、门禁 8/8、stylized 7/7；产出 343.3→38,172、劳动份额 52.41–59.47%、失业 4.39–8.91%、家庭债务峰值 159.3 亿元/38.3%→1937Q4 归零、家庭资产 0→1.85×GDP、政府债务/GDP −14.74%～+19.82%、资源 ≥89.13%、超额需求缺口 ≤3.38%/期末 2.69%）。
+- `ensemble_summary.json`：最终 8 路径 × 60 年集合（8/8 门禁通过；elapsed 144.1s；增速 3.82–4.34%、劳动份额 47.1–61.1%、失业峰值 7.59–14.71%、政府债务绝对值 ≤30.51%、家庭债务/GDP ≤60.7%、家庭资产/GDP ≤1.25×、资源≥95.97%、负增长季度 20–37/240、最大回撤 −1.05%～−1.87%）。
+- `ensemble32_summary.json`：扩展 32 种子 × 60 年标准集合（seeds 42–73；32/32 门禁通过；elapsed 446.3s；增速 3.43–4.34%、劳动份额 46.7–62.4%、失业峰值 7.59–17.37%、政府债务绝对值 ≤37.05%、家庭债务/GDP ≤63.0%、家庭资产/GDP ≤1.28×、资源≥95.68%）。
+- `ensemble32_wide48_summary.json`：宽范围 32 种子（seeds 100–131；target 0.48–0.65、feedback 0.5–1.0、migration 0.05–0.14、TFP 0.014–0.026、资源 10k–50k；**31/32 门禁通过**，seed 107 低目标+低反馈角失业 33.9% 被 `unemployment_bounded` 拒绝；其余 31 条增速 3.11–4.48%、失业峰值 ≤13.51%、债务≤29.17%、资源≥92.88%；全 32 条最大回撤 −1.36%～−2.98%）。
+- `sensitivity_200y_summary.json`：200 年敏感性 8 变体（8/8 门禁通过；elapsed 501.5s；baseline 与主轨迹一致；增速 2.09–2.58%、劳动份额 49.17–64.32%、失业峰值 7.08–11.68%、政府债务/GDP −15.9%～+25.0%、家庭债务/GDP ≤53.7%、资源剩余 ≥67.9%）。
 
 复现命令（在仓库根目录）：
 
 ```bash
 uv run python scripts/run_ussr_1922.py --progress-every 80
 uv run python scripts/analyze_ussr_1922.py
-uv run python scripts/ensemble_ussr_1922.py
-uv run python scripts/sensitivity_ussr_1922.py --years 200 --out-dir runs/ussr_1922_sensitivity_200y_v04
+uv run python scripts/ensemble_ussr_1922.py --seeds 42-49 --years 60 --jobs 4 --out-dir runs/ussr_1922_ensemble
+uv run python scripts/ensemble_ussr_1922.py --seeds 42-73 --years 60 --jobs 4 --out-dir runs/ussr_1922_ensemble_32
+uv run python scripts/ensemble_ussr_1922.py --seeds 100-131 --years 60 --jobs 4 \
+  --target-range 0.48,0.65 --tfp-range 0.014,0.026 --migration-range 0.05,0.14 \
+  --feedback-range 0.5,1.0 --resource-range 10000,50000 \
+  --out-dir runs/ussr_1922_ensemble_32_wide48
+uv run python scripts/sensitivity_ussr_1922.py --years 200 --jobs 4 --out-dir runs/ussr_1922_sensitivity_200y_v05
 ```
 
-所有输入只使用 1922 年初始环境与一般社会科学/马克思主义理论先验；不读取 1922 年后历史观测/事件/结果。详见 `docs/ussr_1922_long_run.md`、`docs/m26_secondary_audit.md`、`docs/m27_household_debt.md`。
+## v0.4_m27（M2.7 家庭债务存量 + 利润—投资渠道，pack v0.4；历史归档）
+
+- `200y_summary.json`、`stylized_facts.json`、`trajectory.csv`：M2.7 最终 200 年结果（产出 343.3→38,044、劳动份额 52.41–59.71%、家庭债务 1929Q3 峰值 224.8 亿元 / 1928Q4 比率峰值 51.3%→1934Q4 归零）。
+- `ensemble_summary.json`：8 路径 × 60 年（8/8；增速 3.98–4.48%、劳动份额 49.2–61.1%、失业峰值 7.06–8.89%、债务≤21.07%、家庭债务/GDP≤76.5%、资源≥94.99%）。
+- `ensemble32_summary.json`：32 种子 × 60 年（32/32；增速 3.65–4.48%、劳动份额 48.9–62.6%、失业峰值 7.06–9.73%、债务≤22.11%、家庭债务/GDP≤80.7%、资源≥94.5%）。
+- `ensemble32_wide48_summary.json`：宽范围 32 种子（seeds 100–131；32/32；增速 3.49–4.68%、劳动份额 47.9–69.3%、失业峰值 6.29–9.51%、债务≤22.76%、家庭债务/GDP≤83.3%、资源≥91.1%、最大回撤 −1.3%～−2.9%）。
+- `sensitivity_200y_summary.json`：8 变体 200 年敏感性（8/8 门禁通过；elapsed 1593.6s；增速 2.12–2.54%、劳动份额 50.0–64.6%、失业峰值 6.16–8.09%、政府债务/GDP −22.5%～+20.0%、家庭债务/GDP ≤71.4%、资源剩余 ≥59.5%）。
+- `pre_profit_200y_summary.json`：关闭利润—投资渠道对照（可复现：`uv run python scripts/run_ussr_pre_profit.py`；`config_hash=bba368ed…`；产出 38,572、家庭债务峰值/GDP 59.4%、门禁通过）。
+
+## v0.3_m26（M2.6 第二轮细化，pack v0.3；历史归档，旧阈值/model 标签）
+
+- `200y_summary.json`、`stylized_facts.json`、`trajectory.csv`：`scripts/run_ussr_1922.py` 的 200 年（800 季）结果（提交 `4d6acdb` 后、工资 trend exp 修正前的 M2.6 快照；产出 343.3→38,234，劳动份额 52.4–59.25%）。该归档的 `model` 字段沿用当时 `M2.5` 标签，`plausibility_gates` criterion 为旧阈值（u≤0.35、deficit≤0.20、debt≤2.0），只作历史对照。
+- `ensemble_summary.json`：`scripts/ensemble_ussr_1922.py` 8 路径 × 60 年（8/8 门禁通过）。
+- `sensitivity_200y_summary.json`：`scripts/sensitivity_ussr_1922.py --years 200` 8 个变体（8/8 门禁通过）。
+
+所有输入只使用 1922 年初始环境与一般社会科学/马克思主义理论先验；不读取 1922 年后历史观测/事件/结果。详见 `docs/ussr_1922_long_run.md`、`docs/m28_household_assets.md`、`docs/m27_household_debt.md`、`docs/m26_secondary_audit.md`、`docs/m25_realism_audit.md`。

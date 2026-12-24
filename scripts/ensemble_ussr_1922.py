@@ -1,4 +1,4 @@
-"""1922 年 M2.7 的种子化集合推演（默认 60 年 × 8 路径）：周期/不确定性与参数稳健性。
+"""1922 年 M2.8 的种子化集合推演（默认 60 年 × 8 路径）：周期/不确定性与参数稳健性。
 
 - 只使用 1922 年起点 + 一般先验；不读取任何 1922 年后历史数据。
 - 每条路径随机抽样关键 C 级先验（TFP、劳动份额目标、迁移摩擦、资源存量），
@@ -58,6 +58,7 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
             "deficit_to_gdp": float(rec["deficit_to_gdp"][0]),
             "debt_to_gdp": float(ns.B / max(ns.Y_total_prev_val, 1e-12)),
             "household_debt_to_gdp": float(rec["household_debt_to_gdp"][0]),
+            "household_assets_to_gdp": float(rec["household_assets_to_gdp"][0]),
             "resource_ratio": float(ns.R_stock / max(ctx["R0"], 1e-12)),
             "P_peasant": float(rec["P"][0]),
         })
@@ -78,6 +79,7 @@ def run_path(base_pack, rb, seed: int, years: int = 60) -> dict:
         "max_debt_ratio_abs": float(max(abs(r["debt_to_gdp"]) for r in rows)),
         "max_deficit_abs": float(max(abs(r["deficit_to_gdp"]) for r in rows)),
         "max_household_debt_ratio": float(max(r["household_debt_to_gdp"] for r in rows)),
+        "max_household_assets_ratio": float(max(r["household_assets_to_gdp"] for r in rows)),
         "resource_min": float(min(r["resource_ratio"] for r in rows)),
         "peasant_min": float(min(r["P_peasant"] for r in rows)),
         "negative_growth_quarters": int(np.sum(dq < 0.0)),
@@ -99,14 +101,20 @@ def _sample_rb(base_rb, seed: int, ranges: dict, years: int):
     }
     for k, (lo, hi) in ranges.items():
         upd[k] = float(rng.uniform(lo, hi))
-    return base_rb.model_copy(update=upd)
+    # 用 model_validate 而非 model_copy(update=...)：后者跳过 pydantic 约束（如
+    # labor_share_target 的 [0.48, 0.65]），会让 CLI --target-range 绕过 schema 下界。
+    return type(base_rb).model_validate({**base_rb.model_dump(), **upd})
 
 
 def _run_seed(job):
     seed, years, ranges = job
     base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
     rb = _sample_rb(base.data.realism, seed, ranges, years)
-    r = run_path(base, rb, seed, years=years)
+    try:
+        r = run_path(base, rb, seed, years=years)
+    except Exception as e:  # noqa: BLE001
+        # InvariantViolation 在 Windows ProcessPool 下不可 pickle；在 worker 内转成字符串返回。
+        return {"seed": seed, "error": f"{type(e).__name__}: {str(e)[:1200]}"}
     r["sampled_params"] = {
         "labor_share_target": rb.labor_share_target,
         "tfp_growth_initial_annual": rb.tfp_growth_initial_annual,
@@ -155,6 +163,16 @@ def main() -> None:
     ranges["migration_search_rate"] = _parse_range(args.migration_range)
     ranges["wage_share_feedback"] = _parse_range(args.feedback_range)
     ranges["resource_stock_quarters"] = _parse_range(args.resource_range)
+    # 显式校验 CLI 范围边界符合 PackRealism schema（避免 model_copy 绕过约束）
+    base_rb = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml").data.realism
+    for k, (lo, hi) in ranges.items():
+        if lo > hi:
+            raise SystemExit(f"empty range for {k}: [{lo}, {hi}]")
+        for v in (lo, hi):
+            try:
+                type(base_rb).model_validate({**base_rb.model_dump(), k: float(v)})
+            except Exception as e:  # pydantic.ValidationError
+                raise SystemExit(f"range {k}=[{lo}, {hi}] violates PackRealism schema: {e}")
     t0 = time.time()
     jobs = [(s, args.years, ranges) for s in seeds]
     if args.jobs and args.jobs > 1:
@@ -163,6 +181,9 @@ def main() -> None:
             results = list(ex.map(_run_seed, jobs))
     else:
         results = [_run_seed(j) for j in jobs]
+    errors = [(r["seed"], r["error"]) for r in results if "error" in r]
+    if errors:
+        raise SystemExit(f"ensemble seeds failed: {errors}")
     results.sort(key=lambda r: r["seed"])
     for k, r in enumerate(results):
         print(k + 1, "/", len(results), r["seed"], r["annual_growth"], r["unemployment_max"],

@@ -228,6 +228,16 @@ class PackRealism(BaseModel):
     # M2.7 家庭资产负债表：初始家庭债务/GDP、家庭债务上限（相对年化可支配收入 4·Ydisp）
     household_debt_0_to_gdp: float = Field(default=0.0, ge=0.0, le=2.0)
     household_debt_limit_ratio: float = Field(default=0.60, ge=0.0, le=2.0)
+    # M2.8 家庭金融资产（储蓄存款/对银行体系债权）：初始资产/GDP、资产利率占市场利率 r 的比例、
+    # 生命周期财富年消费率、repressed-inflation 资产侵蚀系数（每季 = 系数 × max(0,总需求/总供给−1)）。
+    # 家庭储蓄倾向：None = 沿用 1922 基期标定的固定 s_d（M2.7 行为）；数值 = 向该目标储蓄率
+    # 按 transition_years 指数过渡（1922 年初始为负储蓄/ subsistence dissaving）。
+    household_assets_0_to_gdp: float = Field(default=0.0, ge=0.0, le=5.0)
+    household_asset_interest_share: float = Field(default=0.0, ge=0.0, le=1.0)
+    household_wealth_consumption_rate_annual: float = Field(default=0.0, ge=0.0, le=0.25)
+    household_asset_erosion_coef: float = Field(default=0.0, ge=0.0, le=1.0)
+    household_saving_rate_target: float | None = Field(default=None, ge=-0.5, le=0.6)
+    household_saving_rate_transition_years: float = Field(default=15.0, gt=0.1)
 
 
 class PackData(BaseModel):

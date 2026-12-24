@@ -1,9 +1,9 @@
-"""对 1922 年 M2.7 独立推演做一组结构性/参数敏感性检查（40 年，不读取 1922 后历史）。
+"""对 1922 年 M2.8 独立推演做一组结构性/参数敏感性检查（40 年，不读取 1922 后历史）。
 
 输出 runs/ussr_1922_sensitivity/summary.json：
 - 每个变体：40 年窗口的真实产出增长、劳动份额区间、失业率峰值、债务/GDP 峰值、门禁通过情况。
 这不是统计置信区间，只是对关键 C 级先验（TFP 衰减、劳动份额目标、迁移摩擦、资源约束、
-工资—失业敏感度）的方向性稳健性检查。
+工资—失业敏感度）的方向性稳健性检查。支持 --jobs N 并行进程（如 --years 200 --jobs 8）。
 """
 from __future__ import annotations
 from pathlib import Path
@@ -60,18 +60,7 @@ def run_variant(pk, years=40):
     return out
 
 
-def main() -> None:
-    import argparse
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--years", type=int, default=40)
-    ap.add_argument("--variants", default="",
-                    help="逗号分隔的变体名（默认全部；可用 baseline,tfp_low,...）")
-    ap.add_argument("--out-dir", default="")
-    args = ap.parse_args()
-    years = int(args.years)
-    out_dir = ROOT / args.out_dir if args.out_dir else OUT
-    base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
-    rb = base.data.realism
+def _variant_rb(rb, name: str):
     variants = {
         "baseline": rb,
         "tfp_low": rb.model_copy(update={
@@ -86,20 +75,61 @@ def main() -> None:
         "resource_stress": rb.model_copy(update={"resource_stock_quarters": 10000.0}),
         "wage_unemployment_more_sensitive": rb.model_copy(update={"wage_beta_u": 0.20}),
     }
+    if name not in variants:
+        raise KeyError(name)
+    return variants[name]
+
+
+def _run_variant_job(job):
+    name, years = job
+    base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
+    rb_v = _variant_rb(base.data.realism, name)
+    pk = base.model_copy(update={"data": base.data.model_copy(update={"realism": rb_v})})
+    t1 = time.time()
+    try:
+        r = run_variant(pk, years=years)
+    except Exception as e:  # noqa: BLE001
+        # InvariantViolation 在 Windows ProcessPool 下不可 pickle；转成字符串返回。
+        return name, {"error": f"{type(e).__name__}: {str(e)[:1200]}"}
+    r["elapsed_sec"] = round(time.time() - t1, 1)
+    return name, r
+
+
+def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--years", type=int, default=40)
+    ap.add_argument("--variants", default="",
+                    help="逗号分隔的变体名（默认全部；可用 baseline,tfp_low,...）")
+    ap.add_argument("--jobs", type=int, default=1, help="并行进程数（默认 1 串行）")
+    ap.add_argument("--out-dir", default="")
+    args = ap.parse_args()
+    years = int(args.years)
+    out_dir = ROOT / args.out_dir if args.out_dir else OUT
+    base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
+    names = ["baseline", "tfp_low", "tfp_high", "labor_share_high", "labor_share_low",
+             "migration_slow", "resource_stress", "wage_unemployment_more_sensitive"]
     if args.variants:
         wanted = [x.strip() for x in args.variants.split(",") if x.strip()]
-        unknown = [x for x in wanted if x not in variants]
+        unknown = [x for x in wanted if x not in names]
         if unknown:
             raise SystemExit(f"unknown variants: {unknown}")
-        variants = {k: variants[k] for k in wanted}
+        names = wanted
     results = {}
     t0 = time.time()
-    for name, rb_v in variants.items():
-        pk = base.model_copy(update={"data": base.data.model_copy(update={"realism": rb_v})})
-        t1 = time.time()
-        results[name] = run_variant(pk, years=years)
-        results[name]["elapsed_sec"] = round(time.time() - t1, 1)
-        print(name, json.dumps(results[name], ensure_ascii=False), flush=True)
+    jobs = [(name, years) for name in names]
+    if args.jobs and args.jobs > 1:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=int(args.jobs)) as ex:
+            pairs = list(ex.map(_run_variant_job, jobs))
+    else:
+        pairs = [_run_variant_job(j) for j in jobs]
+    for name, r in pairs:
+        results[name] = r
+        print(name, json.dumps(r, ensure_ascii=False), flush=True)
+    errors = [(k, v["error"]) for k, v in results.items() if "error" in v]
+    if errors:
+        raise SystemExit(f"sensitivity variants failed with exceptions: {errors}")
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "summary.json").write_text(json.dumps({
         "note": f"{years}-year directional sensitivity; not a confidence interval and not fitted to post-1922 history",

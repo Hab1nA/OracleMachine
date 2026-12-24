@@ -352,6 +352,17 @@ def build() -> dict:
             # M2.7 家庭资产负债表：初始债务/GDP=0；债务上限=0.60×年化可支配收入（C 级一般先验）
             "household_debt_0_to_gdp": 0.0,
             "household_debt_limit_ratio": 0.60,
+            # M2.8 家庭金融资产（储蓄/银行债权）：初始 0；存款利率 = 0.5×市场利率 r
+            #（r=0.5%/季 ≈ 2%/年 → 存款约 1%/年）；生命周期财富年消费率 4%（4% 规则）；
+            # 储蓄率（注意 s_d 为季度口径：0.01/季 ≈ 4%/年）从 1922 基期标定的负值向 1%/季
+            # 目标按 8 年过渡（发展/收入上升 → 储蓄率上升）；侵蚀系数 0（保留机制；投资为
+            # 消费/政府后的剩余，见 realism Step 3）
+            "household_assets_0_to_gdp": 0.0,
+            "household_asset_interest_share": 0.5,
+            "household_wealth_consumption_rate_annual": 0.04,
+            "household_asset_erosion_coef": 0.0,
+            "household_saving_rate_target": 0.01,
+            "household_saving_rate_transition_years": 8.0,
             # M2.7 利润—投资（Kalecki/Goodwin）渠道：利润份额低于目标时减少投资、
             # 高于目标时增加投资（目标 0.42、敏感度 0.8；C 级一般先验）。它抑制低工资
             # 需求体制下“工资↓→需求↓→失业↑”的单一反馈，集合低目标路径不再失真。
@@ -362,11 +373,11 @@ def build() -> dict:
     pack = {
         "meta": {
             "name": "ussr_1922",
-            "version": "0.4",
+            "version": "0.5",
             "base_year": 1922,
             "schema_version": 2,
             "description": (
-                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.4，M2.5 二元经济 + M2.6 结构需求/工资目标 + M2.7 家庭债务存量/利润—投资渠道）："
+                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.5，M2.5 二元经济 + M2.6 结构需求/工资目标 + M2.7 家庭债务存量/利润—投资渠道 + M2.8 家庭金融资产/存款利息）："
                 "人口约 1.41 亿（1920 年 1.368 亿 + 一般增长先验）、GDP 人均约 974 2011 国际元"
                 "（Maddison 2020 对 1922 起点的估计）、总就业约 6,000 万（正式部门 1,863 万 + "
                 "小农家庭 4,137 万）；农业占主导；所有结构/参数为 C 级历史占位或一般社会科学先验；"
