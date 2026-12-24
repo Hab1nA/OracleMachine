@@ -445,8 +445,8 @@ def _checks_realism(q: dict) -> list[Check]:
     r14 = max(
         rel_residual(q["CPI"],
                       float(np.sum(q["omega_CPI"] * (1.0 + q["tau_c"]) * q["p"]))),
-        # pack YAML 以 8 位小数保存权重，和与 1 的舍入误差允许 ≤1e-7
-        float(max(0.0, abs(float(np.sum(q["omega_CPI"])) - 1.0) - 1e-7)),
+        # pack YAML 舍入误差与 schema 的 sum=1±1e-6 容差对齐
+        float(max(0.0, abs(float(np.sum(q["omega_CPI"])) - 1.0) - 1e-6)),
         float(max(0.0, -q["CPI"])),
         rel_residual(float(np.sum(q["T_d"])), q["T_direct"]),
         rel_residual(float(np.sum(q["Tr_d"])), q["Tr_total"]),
@@ -811,9 +811,11 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     prod_new = float(np.exp(np.log(prod_prev) + float(rb.wage_prod_smoothing) *
                             (np.log(max(prod_t, 1e-12)) - np.log(prod_prev))))
     g_prod = float(np.log(max(prod_new, 1e-12) / prod_prev))
-    # 生产率剧烈波动/下降时，工资趋势下行有名义/实际刚性
+    # 生产率剧烈波动/下降时，工资趋势下行有名义/实际刚性。
+    # 用 exp(g) 与 prod_smooth 的几何平滑保持一致；用 (1+g) 会让 w_trend/prod 每季
+    # 漂移约 g²/2，长期使均衡劳动份额偏离 share_target（200 年约 -0.6pp）。
     g_prod_wage = max(g_prod, -0.015)
-    w_trend_new = float(state.w_trend * (1.0 + g_prod_wage))
+    w_trend_new = float(state.w_trend * np.exp(g_prod_wage))
     u_prev = state.u_formal_prev
     phi_u = float(np.clip(1.0 - float(rb.wage_beta_u) * (u_prev - float(p["u_ref"])), 0.70, 1.15))
     share_target = float(rb.labor_share_target) \
@@ -1044,12 +1046,12 @@ def plausibility_gates(rows: list[dict]) -> dict:
     def _in(vals, lo, hi):
         return bool(vals) and min(vals) >= lo and max(vals) <= hi
 
-    add("unemployment_bounded", u, _in(u, 0.0, 0.35), "0 <= u <= 0.35")
+    add("unemployment_bounded", u, _in(u, 0.0, 0.25), "0 <= u <= 0.25")
     add("labor_share_bounded", ls, _in(ls, 0.35, 0.75), "0.35 <= labor_share <= 0.75")
     add("fiscal_deficit_bounded", d,
-        bool(d) and max(abs(x) for x in d) <= 0.20, "|deficit/GDP| <= 0.20")
+        bool(d) and max(abs(x) for x in d) <= 0.15, "|deficit/GDP| <= 0.15")
     add("debt_ratio_bounded", by,
-        bool(by) and max(abs(x) for x in by) <= 2.0, "|debt/GDP| <= 2.0")
+        bool(by) and max(abs(x) for x in by) <= 1.5, "|debt/GDP| <= 1.5")
     add("resource_not_exhausted", R, _in(R, 0.10, 1.0000001),
         "resource_ratio >= 0.10 (at least 10% stock remains)")
     add("output_positive", Y, bool(Y) and min(Y) > 0.0, "Y_total > 0")
