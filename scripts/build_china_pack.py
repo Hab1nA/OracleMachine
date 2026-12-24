@@ -201,6 +201,32 @@ FIXED_PARAMS = {
     "h_base": dict(value=44.0, frequency="n/a",
                    source="每周工时 44 小时（C 级先验/测量选择，非官方统计；用于劳动时间账口径）",
                    source_grade="C", value_choice=True),
+    # M2 固定标量（先验/占位，M4 标定；均 C 级）
+    "u_ref": dict(value=0.053, frequency="n/a", source="自然失业率参考值 5.3%（C 级先验；不由调查失业率校准）", source_grade="C"),
+    "g_w": dict(value=0.0037, frequency="quarter", source="工资常模季度增速 0.37%/季（≈1.5%/年，C 级占位；M4 校准）",
+                source_grade="C", value_choice=True),
+    "g_pop_annual": dict(value=-0.002, frequency="year", source="16+ 人口年增速 -0.2%（C 级占位；老龄化/负增长，M4 再校准）", source_grade="C"),
+    "q_A_decline_annual": dict(value=0.03, frequency="year", source="AI 资本价格年下降率 3%（C 级占位；由 tech.ai_progress 卡覆盖）", source_grade="C"),
+    "s_bar": dict(value=0.05, frequency="n/a", source="平均储蓄率 5%（C 级占位；M4 标定）", source_grade="C", value_choice=True),
+    "ret": dict(value=0.5, frequency="n/a", source="留存率 50%（C 级先验；M4 标定）", source_grade="C", value_choice=True),
+    "nx_share": dict(value=0.0283788, frequency="n/a", source="净出口/支出法 GDP ≈2.84%（由 2024 净出口 38,289 亿元锚；C 级占位）", source_grade="C", value_choice=True),
+    "B0_over_Y": dict(value=0.6, frequency="n/a", source="初始政府债务/GDP = 0.6（C 级占位；价值选择）", source_grade="C", value_choice=True),
+    "alpha_m": dict(value=0.5, frequency="n/a", source="匹配函数弹性 α_m=0.5（C 级先验）", source_grade="C"),
+    "lambda_LF": dict(value=0.25, frequency="quarter", source="劳动参与调整速度 λ_LF=0.25/季（C 级先验）", source_grade="C"),
+    "s_max": dict(value=0.08, frequency="quarter", source="每季最多解雇比例 8%（C 级先验）", source_grade="C"),
+    "kappa_s_E": dict(value=0.15, frequency="n/a", source="在职搜索进入候选池份额 0.15（C 级先验）", source_grade="C"),
+    "kappa_s_I": dict(value=0.05, frequency="n/a", source="非活动进入候选池份额 0.05（C 级先验）", source_grade="C"),
+    "kappa_up": dict(value=0.5, frequency="quarter", source="工资上调调整速度 0.5（C 级先验；κ_dn=κ_up×κ_w_ratio）", source_grade="C"),
+    "b_ubi": dict(value=0.05, frequency="n/a", source="UBI 对保留工资的增量系数 0.05（C 级先验）", source_grade="C"),
+    "g_nonrigid_share": dict(value=0.4, frequency="n/a", source="财政 cut 模式下可压缩政府购买份额 0.4（C 级先验）", source_grade="C"),
+    "pension_cuttable_share": dict(value=0.5, frequency="n/a", source="可压缩养老金份额 0.5（C 级先验）", source_grade="C"),
+    "cost_per_participant_quarter": dict(value=0.5, frequency="quarter", source="再培训人均成本 0.5 万元/季（C 级占位）", source_grade="C"),
+    "theta_adult": dict(value=0.95, frequency="n/a", source="18+ 占 16+ 人口比例 0.95（C 级先验）", source_grade="C"),
+    "pen_t": dict(value=0.54, frequency="quarter", source="人均养老金 0.54 万元/季（按养老金支出≈5% GDP 粗估，C 级）", source_grade="C", value_choice=True),
+    "elig_share": dict(value=0.25, frequency="n/a", source="养老金领取资格人口份额 0.25（C 级占位）", source_grade="C"),
+    "cov_ub_0": dict(value=0.4, frequency="n/a", source="失业保险基线覆盖率 0.4（C 级占位）", source_grade="C"),
+    "rep_0": dict(value=0.4, frequency="n/a", source="失业保险基线替代率 0.4（C 级占位）", source_grade="C"),
+    "w_min_0": dict(value=0.0, frequency="quarter", source="最低工资基线 0（C 级占位）", source_grade="C"),
 }
 
 
@@ -272,23 +298,78 @@ def build() -> dict:
     g_share_vec = va_share.copy()                                         # 切片占位：按增加值份额
     nx_total_check = float(4.0 * (nx_share * Y0).sum() / EXPEND_GDP_2024)
 
+    # ---- 5b) M2 中观内核默认数据（C 级占位；详见 SOURCES.md）
+    import math
+    ni = len(INDUSTRIES)
+    r_A0 = (FIXED_PARAMS["r"]["value"] + FIXED_PARAMS["delta_A"]["value"]) * FIXED_PARAMS["q_A0"]["value"]
+    KA0 = V_A / r_A0
+    # 基期消费必须扣除基期更新投资（对角 B^I 下 D_inv0_i = δ_C K^C_i + δ_A q_A0 K^A_i）
+    D_inv0 = FIXED_PARAMS["delta_C"]["value"] * KC0 + FIXED_PARAMS["delta_A"]["value"] * FIXED_PARAMS["q_A0"]["value"] * KA0
+    G_vec = g_share_vec * (FIXED_PARAMS["g_share"]["value"] * Y0.sum())
+    C0 = Y0 - nx_share * Y0 - G_vec - D_inv0
+    assert np.all(C0 > 0), f"non-positive baseline C0: {C0}"
+    beta = C0 / C0.sum()
+    gamma = 0.03 * C0  # LES 每分位最低消费；10 个分位合计 0.3*C0（基期复现：10γ+β(B−10Σγ)=C0）
+    B_I = [[1.0 if i == j else 0.0 for j in range(ni)] for i in range(ni)]
+    omega_CPI = C0 / C0.sum()
+    tw = [0.35 * ((d - 0.5) / 10.0) ** 2 for d in range(1, 11)]
+    dec = {
+        "sigma_W": [0.0191, 0.0321, 0.0429, 0.0539, 0.0663, 0.0809, 0.0995, 0.1253, 0.1680, 0.3120],
+        "sigma_adult": [0.1] * 10,
+        "sigma_pen": [0.04, 0.05, 0.07, 0.08, 0.10, 0.11, 0.13, 0.14, 0.14, 0.14],
+        "sigma_ub": [0.15, 0.14, 0.13, 0.12, 0.11, 0.10, 0.08, 0.07, 0.06, 0.04],
+        "omega_K": [0.0, 0.0, 0.01, 0.01, 0.02, 0.03, 0.05, 0.08, 0.15, 0.65],
+        "omega_B": [0.0, 0.0, 0.0, 0.01, 0.01, 0.02, 0.04, 0.07, 0.20, 0.65],
+        "g_s": [0.5, 0.6111, 0.7222, 0.8333, 0.9444, 1.0556, 1.1667, 1.2778, 1.3889, 1.5],
+    }
+    no = len(OCCUPATIONS)
+    prem = OCC_PREMIUM
+    def _d(a: int, b: int) -> float:
+        if a == b:
+            return 0.0
+        base = 0.8 * abs(math.log(float(prem[a] / prem[b]))) / math.log(2.2 / 0.6)
+        return float(min(1.0, base + 0.2))
+    skill_distance = [[_d(a, b) for b in range(no)] for a in range(no)]
+    pop_0 = 117000.0   # 16+ 人口粗估（万人）
+    lfpr_base = float(L.sum()) / ((1.0 - FIXED_PARAMS["u_ref"]["value"]) * pop_0)
+    m2_data = {
+        "consumption": {"beta": [round(float(v), 8) for v in beta],
+                        "gamma": [round(float(v), 6) for v in gamma]},
+        "investment": {"B_I": B_I},
+        "tax": {"t_w": [round(float(v), 8) for v in tw],
+                "omega_CPI": [round(float(v), 8) for v in omega_CPI],
+                "tau_c": [0.0] * ni},
+        "deciles": dec,
+        "demography": {"pop_0": pop_0, "pop_growth_annual": FIXED_PARAMS["g_pop_annual"]["value"],
+                       "lfpr_base": round(lfpr_base, 8),
+                       "nlf_band": [0.12, 0.06, 0.07, 0.10, 0.20, 0.45],
+                       "sigma_I_age": [0.25, 0.25, 0.20, 0.15, 0.10, 0.05]},
+        "skill_distance": [[round(v, 6) for v in row] for row in skill_distance],
+        "markup": [0.0] * ni,
+        "industry_growth": [FIXED_PARAMS["g_w"]["value"]] * ni,
+    }
+
     # ---- 6) 组装
     params = {}
     for name, d in FREE_PARAMS.items():
         params[name] = {"class": "free", **d}
-    for name, d in FIXED_PARAMS.items():
+    fixed = {k: dict(v) for k, v in FIXED_PARAMS.items()}
+    fixed["nx_share"]["value"] = round(nx_total_check, 8)
+    fixed["nx_share"]["low"] = fixed["nx_share"]["high"] = fixed["nx_share"]["value"]
+    for name, d in fixed.items():
         params[name] = {"class": "fixed", "low": d["value"], "high": d["value"], "dist": "fixed", **d}
 
     pack = {
         "meta": {
             "name": "china_coarse",
-            "version": "0.1",
+            "version": "0.2",
             "base_year": 2024,
+            "schema_version": 2,
             "description": (
-                "中国粗颗粒参数包 v0.1（10 行业 × 12 职业组）：结构锚=2020 七普长表样本占比，"
-                "总量按 2024 年全国就业 73,439 万与 GDP 1,349,084 亿元缩放；"
-                "工资锚=2024 城镇非私营分行业平均工资结构（整体缩放使劳动报酬份额=52%）；"
-                "粗颗粒近似锚点，非官方校准；详见 packs/china_coarse/SOURCES.md"
+                "中国粗颗粒参数包 v0.2（10 行业 × 12 职业组，含 M2 中观默认数据块）："
+                "结构锚=2020 七普长表样本占比，总量按 2024 年就业 73,439 万与 GDP 1,349,084 亿元缩放；"
+                "工资锚=2024 城镇非私营结构（整体缩放使劳动报酬份额=52%）；M2 数据块为 C 级占位；"
+                "详见 packs/china_coarse/SOURCES.md"
             ),
             "theory_commitment": "marxian_v1",
         },
@@ -301,8 +382,9 @@ def build() -> dict:
             "capital_C": np.round(KC0, 2).tolist(),
             "demand": {
                 "NX_share": [round(float(v), 5) for v in nx_share],
-                "G_share": [round(float(v), 6) for v in g_share_vec],
+                "G_share": [round(float(v), 8) for v in g_share_vec],
             },
+            **m2_data,
         },
         "params": params,
     }
@@ -315,6 +397,8 @@ def build() -> dict:
         "nx_gdp_share": nx_total_check,
         "Y0_total_q": float(Y0.sum()),
         "KC_total": float(KC0.sum()),
+        "C0_total_q": float(C0.sum()),
+        "C0_min": float(C0.min()),
         "psi_by_ind": [round(float(v), 4) for v in (r_C * KC0 / Y0)],
     }
     return {"pack": pack, "info": info}

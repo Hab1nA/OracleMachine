@@ -26,6 +26,14 @@ FIXED_SLICE: tuple[str, ...] = (
     "delta_C", "delta_A", "r", "theta0", "q_A0", "ai_share_0", "g_share", "theta_growth_annual",
     "h_base",
 )
+# M2 中观内核所需的固定标量参数（向量/矩阵放 PackData，来源见 SOURCES.md）
+FIXED_M2: tuple[str, ...] = (
+    "u_ref", "g_w", "g_pop_annual", "q_A_decline_annual", "s_bar", "ret", "nx_share", "B0_over_Y",
+    "alpha_m", "lambda_LF", "s_max", "kappa_s_E", "kappa_s_I", "kappa_up", "b_ubi",
+    "g_nonrigid_share", "pension_cuttable_share", "cost_per_participant_quarter",
+    "theta_adult", "pen_t", "elig_share", "cov_ub_0", "rep_0", "w_min_0",
+)
+N_DECILES = 10
 IMPLEMENTED_CARDS: frozenset[str] = frozenset({"policy.gov_spending"})
 
 
@@ -61,6 +69,7 @@ class PackMeta(BaseModel):
     base_year: int = 2025
     description: str = ""
     theory_commitment: str | None = None
+    schema_version: int = 1
 
 
 class PackDemand(BaseModel):
@@ -75,6 +84,44 @@ class PackDemand(BaseModel):
         return self
 
 
+class PackConsumption(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    beta: list[float]
+    gamma: list[float]
+
+
+class PackInvestment(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    B_I: list[list[float]]
+
+
+class PackTax(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    t_w: list[float]
+    omega_CPI: list[float]
+    tau_c: list[float] | None = None
+
+
+class PackDeciles(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sigma_W: list[float]
+    sigma_adult: list[float]
+    sigma_pen: list[float]
+    sigma_ub: list[float]
+    omega_K: list[float]
+    omega_B: list[float]
+    g_s: list[float]
+
+
+class PackDemography(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    pop_0: float
+    pop_growth_annual: float = 0.0
+    lfpr_base: float
+    nlf_band: list[float]
+    sigma_I_age: list[float]
+
+
 class PackData(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     employment: list[list[float]]
@@ -82,6 +129,15 @@ class PackData(BaseModel):
     exposure: list[list[float]]
     capital_C: list[float]
     demand: PackDemand
+    # M2 中观内核数据（可选：旧 M1 pack 可缺省；run_meso 会要求齐全）
+    consumption: PackConsumption | None = None
+    investment: PackInvestment | None = None
+    tax: PackTax | None = None
+    deciles: PackDeciles | None = None
+    demography: PackDemography | None = None
+    skill_distance: list[list[float]] | None = None
+    markup: list[float] | None = None
+    industry_growth: list[float] | None = None
 
 
 class Pack(BaseModel):
@@ -116,6 +172,73 @@ class Pack(BaseModel):
                     raise ValueError("employment/wages must be >= 0")
                 if d.employment[i][o] > 0 and d.wages[i][o] <= 0:
                     raise ValueError("wages must be > 0 where employment > 0")
+
+        def _sum1(vals: list[float], what: str) -> None:
+            if any(v < 0 for v in vals) or abs(sum(vals) - 1.0) > 1e-6:
+                raise ValueError(f"{what} must be non-negative and sum to 1")
+
+        if d.consumption is not None:
+            if len(d.consumption.beta) != ni or len(d.consumption.gamma) != ni:
+                raise ValueError(f"consumption.beta/gamma length must equal {ni}")
+            _sum1(d.consumption.beta, "consumption.beta")
+            if any(v < 0 for v in d.consumption.gamma):
+                raise ValueError("consumption.gamma must be >= 0")
+        if d.investment is not None:
+            b = d.investment.B_I
+            if len(b) != ni or any(len(row) != ni for row in b):
+                raise ValueError(f"investment.B_I must be {ni}x{ni}")
+            if any(v < 0 for row in b for v in row):
+                raise ValueError("investment.B_I must be >= 0")
+            for j in range(ni):
+                if abs(sum(b[i][j] for i in range(ni)) - 1.0) > 1e-6:
+                    raise ValueError("investment.B_I columns must sum to 1")
+        if d.tax is not None:
+            if len(d.tax.t_w) != N_DECILES:
+                raise ValueError(f"tax.t_w length must equal {N_DECILES}")
+            if any(not (0.0 <= v <= 1.0) for v in d.tax.t_w):
+                raise ValueError("tax.t_w must be in [0, 1]")
+            if len(d.tax.omega_CPI) != ni:
+                raise ValueError(f"tax.omega_CPI length must equal {ni}")
+            _sum1(d.tax.omega_CPI, "tax.omega_CPI")
+            if d.tax.tau_c is not None:
+                if len(d.tax.tau_c) != ni:
+                    raise ValueError(f"tax.tau_c length must equal {ni}")
+                if any(not (0.0 <= v <= 1.0) for v in d.tax.tau_c):
+                    raise ValueError("tax.tau_c must be in [0, 1]")
+        if d.deciles is not None:
+            dec = d.deciles
+            for name in ("sigma_W", "sigma_adult", "sigma_pen", "sigma_ub", "omega_K", "omega_B", "g_s"):
+                vals = getattr(dec, name)
+                if len(vals) != N_DECILES:
+                    raise ValueError(f"deciles.{name} length must equal {N_DECILES}")
+                if any(v < 0 for v in vals):
+                    raise ValueError(f"deciles.{name} must be >= 0")
+            for name in ("sigma_W", "sigma_adult", "sigma_pen", "sigma_ub", "omega_K", "omega_B"):
+                _sum1(getattr(dec, name), f"deciles.{name}")
+            if abs(sum(dec.g_s) / N_DECILES - 1.0) > 1e-6:
+                raise ValueError("deciles.g_s must have mean 1")
+        if d.demography is not None:
+            dem = d.demography
+            if dem.pop_0 <= 0:
+                raise ValueError("demography.pop_0 must be > 0")
+            if not (0.0 < dem.lfpr_base < 1.0):
+                raise ValueError("demography.lfpr_base must be in (0, 1)")
+            if len(dem.nlf_band) == 0 or len(dem.nlf_band) != len(dem.sigma_I_age):
+                raise ValueError("demography.nlf_band and sigma_I_age must be non-empty and same length")
+            _sum1(dem.nlf_band, "demography.nlf_band")
+            _sum1(dem.sigma_I_age, "demography.sigma_I_age")
+        if d.skill_distance is not None:
+            s = d.skill_distance
+            if len(s) != no or any(len(row) != no for row in s):
+                raise ValueError(f"skill_distance must be {no}x{no}")
+            if any(not (0.0 <= v <= 1.0) for row in s for v in row):
+                raise ValueError("skill_distance entries must be in [0, 1]")
+        for name, vals, check_nonneg in (("markup", d.markup, True), ("industry_growth", d.industry_growth, False)):
+            if vals is not None:
+                if len(vals) != ni:
+                    raise ValueError(f"{name} length must equal {ni}")
+                if check_nonneg and any(v < 0 for v in vals):
+                    raise ValueError(f"{name} must be >= 0")
         return self
 
 

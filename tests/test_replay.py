@@ -156,7 +156,7 @@ def test_cli_replay_writes_artifacts_and_report(tmp_path):
     assert manifest["socsim_version"] == socsim.__version__
     assert manifest["observations_hash"] == rep["observations_hash"]
     assert manifest["pack_name"] == "china_coarse"
-    assert manifest["pack_version"] == "0.1"
+    assert manifest["pack_version"] == load_pack(Path("packs/china_coarse/pack.yaml")).meta.version
     assert manifest["theory_commitment"] == "marxian_v1"
     assert manifest["config_hash"] == cfg["hash"]
     assert manifest["seed"] == 42 and manifest["n_quarters"] == 4

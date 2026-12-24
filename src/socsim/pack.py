@@ -2,7 +2,7 @@ from __future__ import annotations
 from pathlib import Path
 import yaml
 from pydantic import ValidationError
-from socsim.schema import FREE_PARAMS, FIXED_SLICE, IMPLEMENTED_CARDS, Pack, Scenario
+from socsim.schema import FREE_PARAMS, FIXED_SLICE, FIXED_M2, IMPLEMENTED_CARDS, Pack, Scenario
 
 
 class ScenarioValidationError(ValueError):
@@ -52,7 +52,12 @@ def load_pack(path: Path) -> Pack:
 
 def validate_pack(pack: Pack) -> None:
     errs: list[str] = []
-    allowed = set(FREE_PARAMS) | set(FIXED_SLICE)
+    d = pack.data
+    has_m2_data = any(getattr(d, name) is not None for name in
+                      ("consumption", "investment", "tax", "deciles", "demography",
+                       "skill_distance", "markup", "industry_growth"))
+    is_m2 = pack.meta.schema_version >= 2 or has_m2_data
+    allowed = set(FREE_PARAMS) | set(FIXED_SLICE) | (set(FIXED_M2) if is_m2 else set())
     unknown = sorted(set(pack.params) - allowed)
     if unknown:
         errs.append(f"unknown params: {unknown}")
@@ -67,6 +72,19 @@ def validate_pack(pack: Pack) -> None:
             errs.append(f"missing required fixed slice param: {name}")
         elif p.cls.value != "fixed":
             errs.append(f"param {name} must be class=fixed")
+    if is_m2:
+        for name in FIXED_M2:
+            p = pack.params.get(name)
+            if p is None:
+                errs.append(f"missing required fixed M2 param: {name}")
+            elif p.cls.value != "fixed":
+                errs.append(f"param {name} must be class=fixed")
+        missing_blocks = [name for name in
+                          ("consumption", "investment", "tax", "deciles", "demography",
+                           "skill_distance", "markup", "industry_growth")
+                          if getattr(d, name) is None]
+        if missing_blocks:
+            errs.append(f"schema_version>=2 requires M2 data blocks: missing={missing_blocks}")
     for name in FREE_PARAMS:
         p = pack.params.get(name)
         if p is not None and (p.low is None or p.high is None):
@@ -95,6 +113,21 @@ def validate_pack(pack: Pack) -> None:
     h_base = _val("h_base")
     if h_base is not None and h_base <= 0.0:
         errs.append(f"h_base must be > 0, got {h_base}")
+    u_ref = _val("u_ref")
+    if u_ref is not None and not (0.0 <= u_ref < 1.0):
+        errs.append(f"u_ref must be in [0, 1), got {u_ref}")
+    for name in ("s_max", "elig_share", "cov_ub_0", "rep_0", "g_nonrigid_share", "pension_cuttable_share"):
+        v = _val(name)
+        if v is not None and not (0.0 <= v <= 1.0):
+            errs.append(f"{name} must be in [0, 1], got {v}")
+    for name in ("B0_over_Y",):
+        v = _val(name)
+        if v is not None and v < 0:
+            errs.append(f"{name} must be >= 0, got {v}")
+    for name in ("theta_adult",):
+        v = _val(name)
+        if v is not None and not (0.0 < v <= 1.0):
+            errs.append(f"{name} must be in (0, 1], got {v}")
     if errs:
         raise ValueError("pack validation failed: " + "; ".join(errs))
 

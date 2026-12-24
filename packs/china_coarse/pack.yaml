@@ -1,9 +1,10 @@
 meta:
   name: china_coarse
-  version: '0.1'
+  version: '0.2'
   base_year: 2024
-  description: 中国粗颗粒参数包 v0.1（10 行业 × 12 职业组）：结构锚=2020 七普长表样本占比，总量按 2024 年全国就业 73,439 万与 GDP 1,349,084 亿元缩放；工资锚=2024 城镇非私营分行业平均工资结构（整体缩放使劳动报酬份额=52%）；粗颗粒近似锚点，非官方校准；详见
-    packs/china_coarse/SOURCES.md
+  schema_version: 2
+  description: 中国粗颗粒参数包 v0.2（10 行业 × 12 职业组，含 M2 中观默认数据块）：结构锚=2020 七普长表样本占比，总量按 2024 年就业 73,439 万与 GDP 1,349,084 亿元缩放；工资锚=2024
+    城镇非私营结构（整体缩放使劳动报酬份额=52%）；M2 数据块为 C 级占位；详见 packs/china_coarse/SOURCES.md
   theory_commitment: marxian_v1
 industries:
 - 农林牧渔业
@@ -417,16 +418,438 @@ data:
     - 0.0
     - 0.0
     G_share:
-    - 0.072602
-    - 0.303014
-    - 0.066942
-    - 0.101068
-    - 0.017836
-    - 0.043606
-    - 0.044425
-    - 0.17952
-    - 0.089206
-    - 0.08178
+    - 0.07260222
+    - 0.30301441
+    - 0.06694158
+    - 0.10106818
+    - 0.01783567
+    - 0.04360622
+    - 0.04442529
+    - 0.17951971
+    - 0.0892063
+    - 0.08178043
+  consumption:
+    beta:
+    - 0.13118597
+    - 0.16684372
+    - 0.09704154
+    - 0.17641282
+    - 0.02804593
+    - 0.06456702
+    - 0.04190313
+    - 0.10353625
+    - 0.1039831
+    - 0.08648055
+    gamma:
+    - 592.407519
+    - 753.430224
+    - 438.218642
+    - 796.642221
+    - 126.649352
+    - 291.570714
+    - 189.225479
+    - 467.54735
+    - 469.565223
+    - 390.527481
+  investment:
+    B_I:
+    - - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+  tax:
+    t_w:
+    - 0.000875
+    - 0.007875
+    - 0.021875
+    - 0.042875
+    - 0.070875
+    - 0.105875
+    - 0.147875
+    - 0.196875
+    - 0.252875
+    - 0.315875
+    omega_CPI:
+    - 0.13118597
+    - 0.16684372
+    - 0.09704154
+    - 0.17641282
+    - 0.02804593
+    - 0.06456702
+    - 0.04190313
+    - 0.10353625
+    - 0.1039831
+    - 0.08648055
+    tau_c:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+  deciles:
+    sigma_W:
+    - 0.0191
+    - 0.0321
+    - 0.0429
+    - 0.0539
+    - 0.0663
+    - 0.0809
+    - 0.0995
+    - 0.1253
+    - 0.168
+    - 0.312
+    sigma_adult:
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    sigma_pen:
+    - 0.04
+    - 0.05
+    - 0.07
+    - 0.08
+    - 0.1
+    - 0.11
+    - 0.13
+    - 0.14
+    - 0.14
+    - 0.14
+    sigma_ub:
+    - 0.15
+    - 0.14
+    - 0.13
+    - 0.12
+    - 0.11
+    - 0.1
+    - 0.08
+    - 0.07
+    - 0.06
+    - 0.04
+    omega_K:
+    - 0.0
+    - 0.0
+    - 0.01
+    - 0.01
+    - 0.02
+    - 0.03
+    - 0.05
+    - 0.08
+    - 0.15
+    - 0.65
+    omega_B:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.01
+    - 0.01
+    - 0.02
+    - 0.04
+    - 0.07
+    - 0.2
+    - 0.65
+    g_s:
+    - 0.5
+    - 0.6111
+    - 0.7222
+    - 0.8333
+    - 0.9444
+    - 1.0556
+    - 1.1667
+    - 1.2778
+    - 1.3889
+    - 1.5
+  demography:
+    pop_0: 117000.0
+    pop_growth_annual: -0.002
+    lfpr_base: 0.66281284
+    nlf_band:
+    - 0.12
+    - 0.06
+    - 0.07
+    - 0.1
+    - 0.2
+    - 0.45
+    sigma_I_age:
+    - 0.25
+    - 0.25
+    - 0.2
+    - 0.15
+    - 0.1
+    - 0.05
+  skill_distance:
+  - - 0.0
+    - 0.415628
+    - 0.290267
+    - 0.599417
+    - 0.523928
+    - 0.415628
+    - 0.717055
+    - 0.785539
+    - 0.88774
+    - 1.0
+    - 0.785539
+    - 0.822867
+  - - 0.415628
+    - 0.0
+    - 0.325361
+    - 0.383789
+    - 0.3083
+    - 0.2
+    - 0.501427
+    - 0.569911
+    - 0.672112
+    - 0.784372
+    - 0.569911
+    - 0.607239
+  - - 0.290267
+    - 0.325361
+    - 0.0
+    - 0.50915
+    - 0.433661
+    - 0.325361
+    - 0.626788
+    - 0.695272
+    - 0.797473
+    - 0.909733
+    - 0.695272
+    - 0.7326
+  - - 0.599417
+    - 0.383789
+    - 0.50915
+    - 0.0
+    - 0.275489
+    - 0.383789
+    - 0.317637
+    - 0.386122
+    - 0.488323
+    - 0.600583
+    - 0.386122
+    - 0.42345
+  - - 0.523928
+    - 0.3083
+    - 0.433661
+    - 0.275489
+    - 0.0
+    - 0.3083
+    - 0.393127
+    - 0.461611
+    - 0.563812
+    - 0.676072
+    - 0.461611
+    - 0.498939
+  - - 0.415628
+    - 0.2
+    - 0.325361
+    - 0.383789
+    - 0.3083
+    - 0.0
+    - 0.501427
+    - 0.569911
+    - 0.672112
+    - 0.784372
+    - 0.569911
+    - 0.607239
+  - - 0.717055
+    - 0.501427
+    - 0.626788
+    - 0.317637
+    - 0.393127
+    - 0.501427
+    - 0.0
+    - 0.268484
+    - 0.370685
+    - 0.482945
+    - 0.268484
+    - 0.305812
+  - - 0.785539
+    - 0.569911
+    - 0.695272
+    - 0.386122
+    - 0.461611
+    - 0.569911
+    - 0.268484
+    - 0.0
+    - 0.302201
+    - 0.414461
+    - 0.2
+    - 0.237328
+  - - 0.88774
+    - 0.672112
+    - 0.797473
+    - 0.488323
+    - 0.563812
+    - 0.672112
+    - 0.370685
+    - 0.302201
+    - 0.0
+    - 0.31226
+    - 0.302201
+    - 0.264873
+  - - 1.0
+    - 0.784372
+    - 0.909733
+    - 0.600583
+    - 0.676072
+    - 0.784372
+    - 0.482945
+    - 0.414461
+    - 0.31226
+    - 0.0
+    - 0.414461
+    - 0.377133
+  - - 0.785539
+    - 0.569911
+    - 0.695272
+    - 0.386122
+    - 0.461611
+    - 0.569911
+    - 0.268484
+    - 0.2
+    - 0.302201
+    - 0.414461
+    - 0.0
+    - 0.237328
+  - - 0.822867
+    - 0.607239
+    - 0.7326
+    - 0.42345
+    - 0.498939
+    - 0.607239
+    - 0.305812
+    - 0.237328
+    - 0.264873
+    - 0.377133
+    - 0.237328
+    - 0.0
+  markup:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  industry_growth:
+  - 0.0037
+  - 0.0037
+  - 0.0037
+  - 0.0037
+  - 0.0037
+  - 0.0037
+  - 0.0037
+  - 0.0037
+  - 0.0037
+  - 0.0037
 params:
   sigma:
     class: free
@@ -683,3 +1106,225 @@ params:
     source: 每周工时 44 小时（C 级先验/测量选择，非官方统计；用于劳动时间账口径）
     source_grade: C
     value_choice: true
+  u_ref:
+    class: fixed
+    low: 0.053
+    high: 0.053
+    dist: fixed
+    value: 0.053
+    frequency: n/a
+    source: 自然失业率参考值 5.3%（C 级先验；不由调查失业率校准）
+    source_grade: C
+  g_w:
+    class: fixed
+    low: 0.0037
+    high: 0.0037
+    dist: fixed
+    value: 0.0037
+    frequency: quarter
+    source: 工资常模季度增速 0.37%/季（≈1.5%/年，C 级占位；M4 校准）
+    source_grade: C
+    value_choice: true
+  g_pop_annual:
+    class: fixed
+    low: -0.002
+    high: -0.002
+    dist: fixed
+    value: -0.002
+    frequency: year
+    source: 16+ 人口年增速 -0.2%（C 级占位；老龄化/负增长，M4 再校准）
+    source_grade: C
+  q_A_decline_annual:
+    class: fixed
+    low: 0.03
+    high: 0.03
+    dist: fixed
+    value: 0.03
+    frequency: year
+    source: AI 资本价格年下降率 3%（C 级占位；由 tech.ai_progress 卡覆盖）
+    source_grade: C
+  s_bar:
+    class: fixed
+    low: 0.05
+    high: 0.05
+    dist: fixed
+    value: 0.05
+    frequency: n/a
+    source: 平均储蓄率 5%（C 级占位；M4 标定）
+    source_grade: C
+    value_choice: true
+  ret:
+    class: fixed
+    low: 0.5
+    high: 0.5
+    dist: fixed
+    value: 0.5
+    frequency: n/a
+    source: 留存率 50%（C 级先验；M4 标定）
+    source_grade: C
+    value_choice: true
+  nx_share:
+    class: fixed
+    low: 0.02837883
+    high: 0.02837883
+    dist: fixed
+    value: 0.02837883
+    frequency: n/a
+    source: 净出口/支出法 GDP ≈2.84%（由 2024 净出口 38,289 亿元锚；C 级占位）
+    source_grade: C
+    value_choice: true
+  B0_over_Y:
+    class: fixed
+    low: 0.6
+    high: 0.6
+    dist: fixed
+    value: 0.6
+    frequency: n/a
+    source: 初始政府债务/GDP = 0.6（C 级占位；价值选择）
+    source_grade: C
+    value_choice: true
+  alpha_m:
+    class: fixed
+    low: 0.5
+    high: 0.5
+    dist: fixed
+    value: 0.5
+    frequency: n/a
+    source: 匹配函数弹性 α_m=0.5（C 级先验）
+    source_grade: C
+  lambda_LF:
+    class: fixed
+    low: 0.25
+    high: 0.25
+    dist: fixed
+    value: 0.25
+    frequency: quarter
+    source: 劳动参与调整速度 λ_LF=0.25/季（C 级先验）
+    source_grade: C
+  s_max:
+    class: fixed
+    low: 0.08
+    high: 0.08
+    dist: fixed
+    value: 0.08
+    frequency: quarter
+    source: 每季最多解雇比例 8%（C 级先验）
+    source_grade: C
+  kappa_s_E:
+    class: fixed
+    low: 0.15
+    high: 0.15
+    dist: fixed
+    value: 0.15
+    frequency: n/a
+    source: 在职搜索进入候选池份额 0.15（C 级先验）
+    source_grade: C
+  kappa_s_I:
+    class: fixed
+    low: 0.05
+    high: 0.05
+    dist: fixed
+    value: 0.05
+    frequency: n/a
+    source: 非活动进入候选池份额 0.05（C 级先验）
+    source_grade: C
+  kappa_up:
+    class: fixed
+    low: 0.5
+    high: 0.5
+    dist: fixed
+    value: 0.5
+    frequency: quarter
+    source: 工资上调调整速度 0.5（C 级先验；κ_dn=κ_up×κ_w_ratio）
+    source_grade: C
+  b_ubi:
+    class: fixed
+    low: 0.05
+    high: 0.05
+    dist: fixed
+    value: 0.05
+    frequency: n/a
+    source: UBI 对保留工资的增量系数 0.05（C 级先验）
+    source_grade: C
+  g_nonrigid_share:
+    class: fixed
+    low: 0.4
+    high: 0.4
+    dist: fixed
+    value: 0.4
+    frequency: n/a
+    source: 财政 cut 模式下可压缩政府购买份额 0.4（C 级先验）
+    source_grade: C
+  pension_cuttable_share:
+    class: fixed
+    low: 0.5
+    high: 0.5
+    dist: fixed
+    value: 0.5
+    frequency: n/a
+    source: 可压缩养老金份额 0.5（C 级先验）
+    source_grade: C
+  cost_per_participant_quarter:
+    class: fixed
+    low: 0.5
+    high: 0.5
+    dist: fixed
+    value: 0.5
+    frequency: quarter
+    source: 再培训人均成本 0.5 万元/季（C 级占位）
+    source_grade: C
+  theta_adult:
+    class: fixed
+    low: 0.95
+    high: 0.95
+    dist: fixed
+    value: 0.95
+    frequency: n/a
+    source: 18+ 占 16+ 人口比例 0.95（C 级先验）
+    source_grade: C
+  pen_t:
+    class: fixed
+    low: 0.54
+    high: 0.54
+    dist: fixed
+    value: 0.54
+    frequency: quarter
+    source: 人均养老金 0.54 万元/季（按养老金支出≈5% GDP 粗估，C 级）
+    source_grade: C
+    value_choice: true
+  elig_share:
+    class: fixed
+    low: 0.25
+    high: 0.25
+    dist: fixed
+    value: 0.25
+    frequency: n/a
+    source: 养老金领取资格人口份额 0.25（C 级占位）
+    source_grade: C
+  cov_ub_0:
+    class: fixed
+    low: 0.4
+    high: 0.4
+    dist: fixed
+    value: 0.4
+    frequency: n/a
+    source: 失业保险基线覆盖率 0.4（C 级占位）
+    source_grade: C
+  rep_0:
+    class: fixed
+    low: 0.4
+    high: 0.4
+    dist: fixed
+    value: 0.4
+    frequency: n/a
+    source: 失业保险基线替代率 0.4（C 级占位）
+    source_grade: C
+  w_min_0:
+    class: fixed
+    low: 0.0
+    high: 0.0
+    dist: fixed
+    value: 0.0
+    frequency: quarter
+    source: 最低工资基线 0（C 级占位）
+    source_grade: C
