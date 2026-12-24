@@ -9,6 +9,8 @@
   .card { border: 1px solid #d0d7de; border-radius: 8px; padding: 12px 16px; margin: 12px 0; background: #fafbfc; }
   table { border-collapse: collapse; } td, th { border: 1px solid #c8ced6; padding: 4px 10px; font-size: 0.92rem; }
   .muted { color: #57606a; font-size: 0.85rem; }
+  .split-calibration { background: #f0f7ff; }
+  .split-holdout { background: #fff8e6; }
 </style>
 </head>
 <body>
@@ -46,8 +48,8 @@
   <table id="replay-summary">
     <tr><th>split</th><th>总数</th><th>已比较</th><th>pending</th><th>缺期间</th><th>平均相对误差</th><th>最大相对误差</th><th>符号一致率</th></tr>
     {% for split, s in replay.summary.items() %}
-    <tr>
-      <td>{{ split }}</td><td>{{ s.n_total }}</td><td>{{ s.n_compared }}</td><td>{{ s.n_pending }}</td><td>{{ s.n_missing_period }}</td>
+    <tr class="split-{{ split }}">
+      <td>{% if split == 'calibration' %}校准锚点（calibration）{% elif split == 'holdout' %}留出（holdout）{% else %}{{ split }}{% endif %}</td><td>{{ s.n_total }}</td><td>{{ s.n_compared }}</td><td>{{ s.n_pending }}</td><td>{{ s.n_missing_period }}</td>
       <td>{% if s.mean_rel_error is not none %}{{ '%.4g'|format(s.mean_rel_error) }}{% else %}—{% endif %}</td>
       <td>{% if s.max_rel_error is not none %}{{ '%.4g'|format(s.max_rel_error) }}{% else %}—{% endif %}</td>
       <td>{% if s.sign_match_rate is not none %}{{ '%.4g'|format(s.sign_match_rate) }}{% else %}—{% endif %}</td>
@@ -58,8 +60,10 @@
 <table id="replay-rows">
   <tr><th>indicator</th><th>period</th><th>industry</th><th>split</th><th>status</th><th>观测</th><th>模型</th><th>绝对误差</th><th>相对误差</th><th>来源等级</th></tr>
   {% for r in replay.rows %}
-  <tr>
-    <td>{{ r.indicator }}</td><td>{{ r.period }}</td><td>{{ r.industry or "—" }}</td><td>{{ r.split }}</td><td>{{ r.status }}</td>
+  <tr class="split-{{ r.split }}">
+    <td>{{ r.indicator }}</td><td>{{ r.period }}</td><td>{{ r.industry or "—" }}</td>
+    <td>{% if r.split == 'calibration' %}校准锚点{% elif r.split == 'holdout' %}留出{% else %}{{ r.split }}{% endif %}</td>
+    <td>{% if r.status == 'compared' %}已比较{% elif r.status == 'pending_model' %}待模型支持{% elif r.status == 'missing_period' %}缺少期间{% else %}{{ r.status }}{% endif %}</td>
     <td>{{ '%.6g'|format(r.value_obs) }}</td>
     <td>{% if r.value_model is not none %}{{ '%.6g'|format(r.value_model) }}{% else %}—{% endif %}</td>
     <td>{% if r.abs_error is not none %}{{ '%.4g'|format(r.abs_error) }}{% else %}—{% endif %}</td>

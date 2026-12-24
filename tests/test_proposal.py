@@ -77,4 +77,9 @@ def test_proposal_schema_invalid(tmp_path):
     bad3.write_text("- a\n- b\n", encoding="utf-8")
     with pytest.raises(ValueError, match="mapping"):
         load_proposal(bad3)
+    bad4 = tmp_path / "keys.yaml"
+    bad4.write_text("1: x\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="keys must be strings"):
+        load_proposal(bad4)
     assert main(["proposal", "validate", str(bad2), "--packs-dir", "packs"]) == 2
+    assert main(["proposal", "validate", str(bad4), "--packs-dir", "packs"]) == 2

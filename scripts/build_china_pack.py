@@ -10,7 +10,7 @@
   3) AI 暴露度：Frey–Osborne 自动化概率与 Eloundou LLM 暴露代理的等权平均 × 行业调制；
   4) Y0 = 分行业增加值份额 × GDP/4；K^C 由 Y0 − V_Z 残差反解（使劳动份额 = 52%）；
   5) NX_share 行业分摊、G_share（切片占位约定：按增加值份额）、g_share=政府消费/GDP；
-  6) 19 个 free 参数（与 mini_slice 相同的文献/先验）+ 8 个 fixed 参数（中国 2024 锚点）。
+  6) 19 个 free 参数（与 mini_slice 相同的文献/先验）+ 9 个 fixed 参数（中国 2024 锚点 + h_base）。
 
 诚实的说明：这是粗颗粒近似锚点（A/B/C 级混合），不是官方校准的 CGE。
 """
@@ -133,7 +133,7 @@ IND_FACTOR = np.array([0.85, 0.90, 0.75, 0.95, 0.85, 0.85, 1.10, 1.10, 1.00, 0.9
 # 净出口行业分摊（除制造业外，先验值：份额 of 本行业 Y0；制造业由总量残差反解）
 NX_OTHER = np.array([-0.01, 0.0, 0.0, -0.02, 0.0, -0.03, 0.01, -0.01, 0.0, 0.0])
 
-# 参数（free 19：与 mini_slice 同源的文献/先验；fixed 8：中国 2024 锚点）
+# 参数（free 19：与 mini_slice 同源的文献/先验；fixed 9：中国 2024 锚点 + h_base）
 FREE_PARAMS = {
     "sigma": dict(value=1.0, low=0.3, high=3.0, dist="uniform", frequency="n/a",
                   source="文献区间（C 级）；Chirinko(2008) 0.4–0.6；Havránek et al.(2019) 均值≈0.9（校正后≈0.3）",

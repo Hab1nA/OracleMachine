@@ -37,13 +37,15 @@ def _load_yaml_mapping(path: Path, what: str):
         raise ValueError(f"invalid YAML in {path}: {e}") from e
     if not isinstance(raw, dict):
         raise ValueError(f"{what} YAML must be a mapping: {path}")
+    if not all(isinstance(k, str) for k in raw):
+        raise ValueError(f"{what} YAML top-level keys must be strings: {path}")
     return raw
 
 
 def load_pack(path: Path) -> Pack:
     try:
         raw = _load_yaml_mapping(path, "pack")
-        return Pack(**raw)
+        return Pack.model_validate(raw)
     except ValidationError as e:
         raise ValueError(f"pack schema error in {path}: {e}") from e
 
@@ -100,7 +102,7 @@ def validate_pack(pack: Pack) -> None:
 def load_scenario(path: Path) -> Scenario:
     try:
         raw = _load_yaml_mapping(path, "scenario")
-        return Scenario(**raw)
+        return Scenario.model_validate(raw)
     except ValidationError as e:
         raise ScenarioValidationError([f"scenario schema error: {e}"]) from e
     except ValueError as e:

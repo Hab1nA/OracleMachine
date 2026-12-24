@@ -12,7 +12,7 @@
 | **M1** 垂直切片（3 行业 × 6 职业组） | 归一化嵌套 CES 生产函数（σ_L / ρ / σ / κ）、`ad`（AI 要素份额，E 束成本份额）、滞后 `ad` 的 TFP 互补项；**基期闭式校准**（权重 = 基期成本份额）+ 基期 KKT 校验（<1e-5）；切片配给与规则 R（无投资）；切片需求（`C` 残差导出、`NX`/`G` 份额、`policy.gov_spending` 卡）；会计恒等式 **I3 / I4 / I10 / I12** 每季断言（相对残差 <1e-8，超限即抛 `InvariantViolation`）；切片 runner（确定性、`config_hash` 覆盖完整 pack+scenario）；`socsim run` 产出 parquet / `resolved_config.json` / `report.html`；消融钩子——通道 1「替代」（`ω→0` + 冻结 TFP 互补项），`T / A_k / I = T − A_k`；最小自包含 HTML 报告（内嵌 JSON、数据绑定、离线、转义防注入）；60 季性能实测约 11 ms；M1 门禁记录见 [`docs/m1_gate.md`](docs/m1_gate.md) | ✅ |
 | **M1.5** 证据与语义层 | 历史观测契约 `ObservationSet` + `socsim replay`（基期锚点回放、calibration/holdout 分离、pending 指标不比较）；政策卡 `implementation: {realization_rate, lag_quarters}`（执行约束，η^impl 不等于配给 ξ）；`theory_commitment` + `h_base` 劳动时间账 + `value_choice` 报告节；消融新增「互补-生产率」通道；`socsim proposal validate` 模型提案校验入口 + `resolved_config.json` 运行清单。**仍为 M1 切片**：动态历史事件回放待 M2 | ✅ |
 
-**测试**：`uv run pytest -q` → **117 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；切片数值为示意（非官方）；`h_base=44h/周` 为 C 级测量选择先验（非官方统计）。
+**测试**：`uv run pytest -q` → **119 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；切片数值为示意（非官方）；`h_base`（中国包 44h/周、mini_slice 示意 40h/周）为 C 级测量选择先验（非官方统计）。升级提示：pack 现需包含 `h_base` 固定参数。
 
 ## 快速开始
 
@@ -69,11 +69,14 @@ cards:
   - type: policy.gov_spending
     delta_gdp_share: 0.05                   # [-0.1, 0.1]，占潜在产出
     start_year: 2025                         # 半开区间 [start, start+years)
+    implementation:                          # 可选：执行约束
+      realization_rate: 0.5                  # [0,1] 实际执行率（η^impl；默认 1）
+      lag_quarters: 2                        # [0,8] 延迟季度（默认 0）
 ```
 
-- 同字段多卡：按出现顺序**后者覆盖前者**（last-wins），并在覆盖日志中记录。
+- 同字段多卡：按出现顺序**后者覆盖前者**（last-wins；当前实现尚未写覆盖日志，M6 补）。
 - CLI 退出码：`0` 成功；`2` 校验失败（坏 YAML / schema / 未知参数 / 未实现卡片 / 越界等，一次列全）；`3` 运行期不变式失败（`InvariantViolation`）；`4` 内部错误。
-- **M1 仅实现 `policy.gov_spending` 的行为**；其余 14 类卡片已建 schema，`validate` 会报“M6 前未实现”；`counterfactuals` 同样报未实现；`pack: china_coarse` 参数包待 M4（目前仅有 fixtures 与 `packs/mini_slice/`）。
+- **M1 仅实现 `policy.gov_spending` 的行为**；其余 14 类卡片已建 schema，`validate` 会报“M6 前未实现”；`counterfactuals` 同样报未实现；`packs/china_coarse/pack.yaml` 已存在（锚点包 v0.1，非官方校准；完整填数与标定属 M4）。
 
 ## 目录结构
 
@@ -122,7 +125,7 @@ docs/
 - 历史回放 v0 只覆盖基期锚点复现（`calibration`）；`holdout` 失业率标 `model_support: pending`、不参与比较；动态历史事件回放需要 M2 的价格/工资/就业/财政机制与年度快照包。
 - 理论承诺 v0.1 只输出 `theory_commitment`、`value_choice` 标签、`h_base` 劳动时间账和劳动/资本收入份额；`capital_share = GOS/Y` **不是剥削率**；劳动价值/转形、剩余价值率、阶级/所有权拆分待 IO 价格与所有权数据（theory v0.2）。
 - `socsim proposal validate` 只校验提案 schema 与目标 registry，不执行、不合并；LLM 生成入口不在核心运行回路。
-- 切片数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录了官方来源与待取数状态；`h_base=44h/周` 为 C 级测量选择先验。
+- 切片数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录了官方来源与待取数状态；`h_base` 为中国包 44h/周 / mini_slice 40h/周，属 C 级测量选择先验。
 
 ## 路线图（M2–M7，同一份设计文档）
 

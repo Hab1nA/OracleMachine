@@ -58,8 +58,10 @@ def load_observations(path: Path) -> ObservationSet:
         raise ValueError(f"invalid YAML in {path}: {e}") from e
     if not isinstance(raw, dict):
         raise ValueError(f"observations YAML must be a mapping: {path}")
+    if not all(isinstance(k, str) for k in raw):
+        raise ValueError(f"observations YAML top-level keys must be strings: {path}")
     try:
-        return ObservationSet(**raw)
+        return ObservationSet.model_validate(raw)
     except ValidationError as e:
         raise ValueError(f"observations schema error in {path}: {e}") from e
 

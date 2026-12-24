@@ -109,21 +109,21 @@ def main(argv: list[str] | None = None) -> int:
                 from socsim.runner import run_slice
                 res = run_slice(pk, sc)
                 replay_result = None
+            out = Path(args.out)
+            _write_artifacts(res, sc, pk, out,
+                             observations_hash=replay_result.observations_hash if replay_result else None)
+            if replay_result is not None:
+                (out / "replay.json").write_text(
+                    json.dumps(replay_result.to_dict(), ensure_ascii=False, indent=2, sort_keys=True),
+                    encoding="utf-8")
+            from socsim.report.build import build_report
+            build_report(res, out, replay=replay_result)
         except InvariantViolation as e:
             print(f"ERROR: {e}", file=sys.stderr)
             return 3
         except Exception as e:
             print(f"ERROR: {type(e).__name__}: {e}", file=sys.stderr)
             return 4
-        out = Path(args.out)
-        _write_artifacts(res, sc, pk, out,
-                         observations_hash=replay_result.observations_hash if replay_result else None)
-        if replay_result is not None:
-            (out / "replay.json").write_text(
-                json.dumps(replay_result.to_dict(), ensure_ascii=False, indent=2, sort_keys=True),
-                encoding="utf-8")
-        from socsim.report.build import build_report
-        build_report(res, out, replay=replay_result)
         if replay_result is not None:
             print(f"OK: replay -> {out}  (config_hash={res.meta['config_hash'][:12]}, "
                   f"obs_hash={replay_result.observations_hash[:12]})")

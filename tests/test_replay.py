@@ -4,11 +4,13 @@ from pathlib import Path
 
 import pytest
 
+import socsim
 from socsim.cli import main
 from socsim.pack import load_pack, load_scenario
 from socsim.replay import (Observation, ObservationSet, evaluate_replay,
                            load_observations, run_replay, validate_observation_set)
 from socsim.runner import run_slice
+from socsim.schema import GovSpendingCard, Scenario
 
 
 def _obs_set(pack_name, observations):
@@ -87,6 +89,21 @@ def test_replay_pending_and_missing_period_are_not_compared():
     assert rr.summary["holdout"]["n_pending"] == 1
 
 
+def test_replay_quarter_period_alignment():
+    pk = load_pack(Path("packs/mini_slice/pack.yaml"))
+    card = GovSpendingCard(type="policy.gov_spending", delta_gdp_share=0.05, start_year=2025)
+    sc = Scenario(name="q", pack=pk.meta.name, seed=1,
+                  horizon={"start_year": 2025, "years": 1}, cards=[card])
+    res = run_slice(pk, sc)
+    val = float(res.series["Y"][1].sum() * 4.0)  # 2025Q2
+    obs = _obs_set("mini_slice", [_o(period="2025Q2", value=val)])
+    rr = evaluate_replay(res, obs, pk)
+    assert rr.rows[0]["status"] == "compared"
+    assert rr.rows[0]["value_model"] == pytest.approx(val, rel=1e-12)
+    assert rr.rows[0]["rel_error"] == pytest.approx(0.0, abs=1e-12)
+    assert rr.summary["calibration"]["n_compared"] == 1
+
+
 def test_replay_industry_share_rank_corr():
     pk = load_pack(Path("packs/mini_slice/pack.yaml"))
     sc = load_scenario(Path("scenarios/examples/00_slice_baseline.yaml"))
@@ -135,16 +152,37 @@ def test_cli_replay_writes_artifacts_and_report(tmp_path):
     rep = json.loads((out / "replay.json").read_text(encoding="utf-8"))
     assert rep["summary"]["calibration"]["n_compared"] == 14
     cfg = json.loads((out / "resolved_config.json").read_text(encoding="utf-8"))
-    assert cfg["manifest"]["socsim_version"] == "0.1.0"
-    assert cfg["manifest"]["observations_hash"] == rep["observations_hash"]
+    manifest = cfg["manifest"]
+    assert manifest["socsim_version"] == socsim.__version__
+    assert manifest["observations_hash"] == rep["observations_hash"]
+    assert manifest["pack_name"] == "china_coarse"
+    assert manifest["pack_version"] == "0.1"
+    assert manifest["theory_commitment"] == "marxian_v1"
+    assert manifest["config_hash"] == cfg["hash"]
+    assert manifest["seed"] == 42 and manifest["n_quarters"] == 4
     html = (out / "report.html").read_text(encoding="utf-8")
     assert "历史回放对照（非验证）" in html
+    assert "校准锚点" in html and "留出" in html and "待模型支持" in html
     assert "http://" not in html and "https://" not in html
     assert html.count("<script") == 1
     m = re.search(r'<script id="socsim-data" type="application/json">(.*?)</script>', html, re.S)
     payload = json.loads(m.group(1))
     assert payload["replay"]["summary"]["calibration"]["n_compared"] == 14
     assert payload["theory"]["value_choice_params"]
+
+
+def test_cli_replay_nonstring_keys_and_write_error(tmp_path, capsys):
+    bad = tmp_path / "keys.yaml"
+    bad.write_text("1: x\n", encoding="utf-8")
+    assert main(["replay", "scenarios/examples/00_slice_baseline.yaml", str(bad),
+                 "-o", str(tmp_path / "o"), "--packs-dir", "packs"]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    assert main(["replay", "scenarios/examples/06_china_replay_2024.yaml",
+                 "packs/china_coarse/history/2024_base.yaml",
+                 "-o", str(blocker), "--packs-dir", "packs"]) == 4
+    assert "ERROR:" in capsys.readouterr().err
 
 
 def test_cli_replay_bad_observations_returns_2(tmp_path, capsys):
