@@ -1,0 +1,48 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from socsim.cells import Grid, calibrate
+from socsim.meso import run_meso
+from socsim.pack import load_pack, load_scenario, validate_pack, validate_scenario
+from socsim.report.build import build_report
+from socsim.runner import run_slice
+
+
+PACK = Path("packs/ussr_1922/pack.yaml")
+SCENARIO = Path("scenarios/examples/07_ussr_1922_baseline.yaml")
+
+
+def test_ussr_pack_validates_and_anchors():
+    pk = load_pack(PACK)
+    validate_pack(pk)
+    assert pk.meta.name == "ussr_1922" and pk.meta.base_year == 1922
+    assert pk.meta.schema_version == 2
+    assert len(pk.industries) == 10 and len(pk.occupations) == 12
+    assert float(np.asarray(pk.data.employment).sum()) == pytest.approx(6000.0, rel=1e-6)
+    g = Grid.from_pack(pk); b = calibrate(pk, g)
+    assert float(b.Y0.sum()) == pytest.approx(343.335, rel=1e-4)
+    p = {k: v.value for k, v in pk.params.items()}
+    assert float((g.w0 * g.L0).sum() / b.Y0.sum()) == pytest.approx(0.50, abs=2e-3)
+    assert p["ai_share_0"] == pytest.approx(0.002)
+    assert p["g_share"] == pytest.approx(0.12)
+    assert pk.data.demography.pop_0 == pytest.approx(8200.0)
+    assert pk.data.demography.lfpr_base == pytest.approx(0.7702, abs=1e-3)
+    assert pk.data.ownership is not None and abs(sum(pk.data.ownership.state) / 10 - 0.40) < 1e-9
+
+
+def test_ussr_slice_and_meso_run(tmp_path):
+    pk = load_pack(PACK)
+    sc = load_scenario(SCENARIO)
+    validate_scenario(sc, pk, engine="slice")
+    validate_scenario(sc, pk, engine="meso")
+    r1 = run_slice(pk, sc)
+    assert all(c.ok for _q, ch in r1.checks for c in ch)
+    r2 = run_meso(pk, sc)
+    assert all(c.ok for _q, ch in r2.checks for c in ch)
+    assert np.all(np.isfinite(r2.series["Y"])) and np.all(r2.series["Y"] > 0)
+    th = r2.meta["theory_v02"]
+    assert th["available"] and th["labor_hours_total"] > 0
+    html = build_report(r2, tmp_path / "ussr").read_text(encoding="utf-8")
+    assert "理论 v0.2" in html and "http://" not in html and "https://" not in html

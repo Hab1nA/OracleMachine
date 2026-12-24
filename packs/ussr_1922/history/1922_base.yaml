@@ -1,0 +1,129 @@
+name: "ussr_1922 base anchors (calibration, C/B grade)"
+pack: ussr_1922
+observations:
+  - indicator: gdp_annual
+    period: "1922"
+    value: 1373.34
+    unit: "亿元/年"
+    source: "Maddison Project Database 2020（Former USSR 1922 GDP per capita 974 2011 int$）× 1922 人口约 141,000,000（1920–1926 普查趋势插值）"
+    source_grade: B
+    split: calibration
+    model_support: active
+    note: "粗颗粒历史锚点；Maddison Former USSR 口径含后续中亚等地区，人口采用 1922 年近似"
+  - indicator: labor_share
+    period: "1922"
+    value: 0.50
+    unit: "share (0-1)"
+    source: "1922 年苏联劳动报酬份额粗估（C 级历史占位；非官方）"
+    source_grade: C
+    split: calibration
+    model_support: active
+    note: "基期工资按 50% 劳动份额锚缩放"
+  - indicator: gov_share
+    period: "1922"
+    value: 0.12
+    unit: "share (0-1)"
+    source: "1922 年苏维埃政府消费/GDP 粗估（C 级占位）"
+    source_grade: C
+    split: calibration
+    model_support: active
+    note: "NEP 初期财政粗估"
+  - indicator: nx_share
+    period: "1922"
+    value: 0.0
+    unit: "share (0-1)"
+    source: "1922 年苏联外贸萎缩，本包采用封闭经济近似（C 级）"
+    source_grade: C
+    split: calibration
+    model_support: active
+    note: "单国模型不含世界贸易分块；净出口设 0"
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "农业与林业"
+    value: 0.50
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验（农业占主导）"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "采矿与燃料"
+    value: 0.05
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "金属加工与机械"
+    value: 0.05
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "轻工业（纺织/食品等）"
+    value: 0.08
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "建筑业"
+    value: 0.02
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "交通运输与通信"
+    value: 0.05
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "商业与餐饮"
+    value: 0.07
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验（NEP 允许私营商业）"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "金融与行政"
+    value: 0.04
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "教育卫生文化"
+    value: 0.06
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active
+  - indicator: industry_value_share
+    period: "1922"
+    industry: "其他服务与公共管理"
+    value: 0.08
+    unit: "share (0-1)"
+    source: "1922 年苏联产业结构 C 级历史先验"
+    source_grade: C
+    split: calibration
+    model_support: active

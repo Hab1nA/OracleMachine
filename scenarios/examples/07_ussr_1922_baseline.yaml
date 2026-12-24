@@ -1,0 +1,5 @@
+name: "ussr_1922 baseline (USSR founding environment)"
+pack: ussr_1922
+seed: 42
+horizon: { start_year: 1922, years: 2 }
+cards: []

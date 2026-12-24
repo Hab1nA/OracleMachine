@@ -13,7 +13,7 @@
 | **M1.5** 证据与语义层 | 历史观测契约 `ObservationSet` + `socsim replay`（calibration/holdout 分离、pending/active 指标、季度/年度期间对齐）；政策卡 `implementation: {realization_rate, lag_quarters}`；`theory_commitment` + `h_base` 劳动时间账 + `value_choice` 报告节；消融「互补-生产率」通道；`socsim proposal validate` + 运行清单 | ✅ |
 | **M2** 中观内核（全网格 10×12） | `pack schema_version=2` + M2 data（`consumption`/`investment`/`tax`/`deciles`/`demography`/`skill_distance`/`markup`/`industry_growth`/`io`/`ownership`）+ 24 个 M2 固定标量；[meso.py](src/socsim/meso.py)：技术块（θ/q_A/α(t)/g_i/κ_i/ν_i/x_t）、生产与完整规则 R（投资回写/`r'_j`/分位消费缩放）、短长期联合成本最小化（[cost.py](src/socsim/mechanisms/cost.py)，SLSQP + 多初值 + 基期 KKT）、价格/工资、完整劳动市场（三源候选池/技能距离/再培训/I2 流量）、确定性分位账本 + LES、税收/转移/债务 + 整季融资固定点（tax/cut/mixed）与 earmark；全部 15 类场景卡（[meso_policy.py](src/socsim/meso_policy.py)）；6 通道消融 + Shapley（[ablation.py](src/socsim/ablation.py)）；I1–I14（I9 除外）每季断言与中性基线稳定性/性能门禁；理论 v0.2 劳动价值/剩余价值率/阶级所有权账（[theory_v02.py](src/socsim/theory_v02.py)）；LLM 提案生成器（[llm_proposal.py](src/socsim/llm_proposal.py) + `scripts/propose_with_llm.py`）；`socsim run/replay --engine meso`；中国 2024 回放 calibration 14 条全部比较（平均相对误差 ~0.17%），失业率 5.14% vs 5.1% | ✅ |
 
-**测试**：`uv run pytest -q` → **170 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；M2 数值以 C 级占位数据（io/ownership/分位表/消费投资参数等）初始化，非官方校准；`h_base` 中国包 44h/周、mini_slice 40h/周，为 C 级测量选择先验。升级提示：pack 现需包含 `h_base` 与 M2 data 块。
+**测试**：`uv run pytest -q` → **172 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；M2 数值以 C 级占位数据（io/ownership/分位表/消费投资参数等）初始化，非官方校准；`h_base` 中国包 44h/周、mini_slice 40h/周，为 C 级测量选择先验。升级提示：pack 现需包含 `h_base` 与 M2 data 块。
 
 ## 快速开始
 
@@ -37,7 +37,7 @@ uv run socsim replay scenarios/examples/06_china_replay_2024.yaml packs/china_co
 uv run pytest -v -s
 ```
 
-示例场景：`scenarios/examples/00_slice_baseline.yaml`、`01_slice_gov_spending.yaml`（+5pp 政府购买）、`02_slice_gov_spending_negative.yaml`（-5pp）、`03_china_baseline.yaml`（中国粗颗粒包基准）、`04_china_gov_spending.yaml`（中国 +5pp 政府购买）、`05_china_gov_spending_impl.yaml`（+5pp，50% 执行率 + 2 季滞后）、`06_china_replay_2024.yaml`（2024 回放基线）。
+示例场景：`scenarios/examples/00_slice_baseline.yaml`、`01_slice_gov_spending.yaml`（+5pp 政府购买）、`02_slice_gov_spending_negative.yaml`（-5pp）、`03_china_baseline.yaml`（中国粗颗粒包基准）、`04_china_gov_spending.yaml`（中国 +5pp 政府购买）、`05_china_gov_spending_impl.yaml`（+5pp，50% 执行率 + 2 季滞后）、`06_china_replay_2024.yaml`（2024 回放基线）、`07_ussr_1922_baseline.yaml`（1922 年苏联建国环境基线）。
 
 ```bash
 # 中国粗颗粒包（10 行业 × 12 职业组）
@@ -66,6 +66,22 @@ uv run python scripts/propose_with_llm.py china_coarse parameter sigma --dry-run
 - 锚点（基准年 2024）：就业**结构**取 2020 七普长表样本占比（行业大类 4-4、职业中类 4-6），总量按 2024 年全国就业 73,439 万缩放，经 **IPF** 合成 10×12 就业矩阵；行业工资取 2024 城镇非私营分行业平均工资（表 4-12）并交叉职业溢价，整体缩放使总工资 = 52%×GDP（劳动报酬份额锚）；Y0 = 分行业增加值份额（2023 表 3-6）× 2024 GDP/4、K^C 由“劳动份额 52%”反解；政府消费 16.63%、净出口 2.84%（支出法 GDP 表 3-10/3-11）；AI 暴露度为文献代理（Frey–Osborne + Eloundou 等权平均 × 行业调制，C 级先验）。
 - 用它跑切片得到：基期 ΣY0 = 337,271 亿元/季（= 134.9 万亿元/年，与 2024 GDP 对齐）、u=1、ξ=1；`+5pp 政府购买`时首季约 1.69 万亿元/季需求落空（`ED`），政府购买实现额 < 计划额。
 - **注意**：这是“锚点包”不是官方校准；默认内核仍是 M1 切片（固定价格/工资/就业/资本），`--engine meso` 运行 M2 中观内核（动态价格/工资/劳动/财政/分位账本、全部 15 类卡、融资固定点与消融）。M2 数据块（含 io/ownership/分位表等）为 C 级占位先验，正式标定见 M4 路线。
+
+## 1922 年苏联建国环境包（`packs/ussr_1922/`）
+
+把机器的“社会”初始化为 **1922 年苏联建国时（NEP 初期）** 的粗颗粒历史环境：**10 行业组 × 12 职业组 = 120 单元**。
+
+- `packs/ussr_1922/pack.yaml`：由 `scripts/build_ussr_pack.py` 生成；来源、推导与限制见 [`packs/ussr_1922/SOURCES.md`](packs/ussr_1922/SOURCES.md)。
+- 外部锚点：Maddison Project Database 2020（Former USSR 1922 GDP per capita **974** 2011 int$）、1920/1926 苏联人口普查（1926 总人口 147,027,915、城市 26,314,114；1922 取约 **1.41 亿**）；GDP 约 **1,373 亿元 2011 国际元/年**（季度 343.3 亿元/季）；就业约 **6,000 万**（农业 75%）、劳动份额锚 50%、政府消费/GDP 12%、无 AI（暴露度 0.02、`ai_share_0=0.002`）、`io/ownership` 等 M2 数据为 C 级历史占位。
+- 运行：
+  ```bash
+  uv run socsim validate scenarios/examples/07_ussr_1922_baseline.yaml --engine meso
+  uv run socsim run scenarios/examples/07_ussr_1922_baseline.yaml -o runs/ussr_slice
+  uv run socsim run scenarios/examples/07_ussr_1922_baseline.yaml --engine meso -o runs/ussr_meso
+  uv run socsim replay --engine meso scenarios/examples/07_ussr_1922_baseline.yaml \
+    packs/ussr_1922/history/1922_base.yaml -o runs/ussr_replay
+  ```
+- 说明：当前引擎为单国实际量模型，无法模拟多国世界体系/外贸/汇率；“世界环境”体现为 1922 年苏联的初始结构、技术/资本条件与 NEP 混合经济占位（净出口设 0 作封闭近似）；历史包为粗颗粒锚点，不是官方统计重建。
 
 ## 场景卡（M1 支持范围）
 
@@ -96,8 +112,12 @@ packs/
   china_coarse/SOURCES.md           # 来源 / 推导 / 限制
   china_coarse/history/2024_base.yaml # 2024 基期锚点观测（calibration）+ 失业率 holdout（active，M1 自动降级 pending_model）
   china_coarse/fixtures/*.yaml      # M0 数据可行性工具 fixtures（示意数据，非官方）
-scenarios/examples/*.yaml           # 示例场景（切片 3 个 + 中国包 4 个）
+  ussr_1922/pack.yaml               # 1922 年苏联建国环境包（10×12；Maddison/C 级历史占位）
+  ussr_1922/SOURCES.md              # 来源 / 推导 / 限制
+  ussr_1922/history/1922_base.yaml  # 1922 基期锚点观测
+scenarios/examples/*.yaml           # 示例场景（切片 3 个 + 中国包 4 个 + 苏联 1 个）
 scripts/build_china_pack.py         # 中国粗颗粒包建包脚本（IPF / 工资 / 暴露度 / 资本 / M2 数据）
+scripts/build_ussr_pack.py          # 1922 苏联建国环境包建包脚本
 scripts/propose_with_llm.py         # LLM 提案生成器 CLI（OpenAI-compatible；不进入运行回路）
 src/socsim/
   schema.py                         # 四类参数 registry / 15 类卡片 / PackData（含 M2/IO/所有权）
@@ -118,7 +138,7 @@ src/socsim/
   datafeas.py                       # IPF / 十等分拟合 / 暴露度覆盖率 / 验收阈值
   report/                           # build.py + template.html.j2（自包含离线 HTML）
   cli.py                            # socsim validate / run / replay / proposal
-tests/                              # 170 个测试（pytest）
+tests/                              # 172 个测试（pytest）
 docs/
   superpowers/specs/2026-12-21-social-simulator-design.md   # 设计文档 v0.4.2
   superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md   # M0+M1 实施计划（14 任务）
