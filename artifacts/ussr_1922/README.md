@@ -14,6 +14,7 @@
 - `sensitivity_m28_params_summary.json`：M2.8 新参数 6 变体（saving_target 0.02/0.06 即 2%/6%年、transition 20 年、wealth_draw 0、asset_interest 0、erosion 0.04；6/6 门禁通过；elapsed 521.2s；增速 2.35–2.39%、失业峰值 8.19–9.21%、家庭资产/GDP 峰值 ≤11.61×季度（wealth_draw_none）、缺口 ≤3.76%、资源剩余 ≥88.21%）。
 - `policy_cards_smoke_summary.json`：40 年政策卡烟雾测试（income_tax×1.1、gov_spending+2pp、consumption_tax+5pp、minimum_wage 年增 2%；4/4 门禁通过；elapsed 83.8s；增速 4.09–4.11%、失业峰值 8.96–9.92%）。
 - `ensemble200y_b_summary.json`：补充 200 年随机集合（seeds 50–57；8/8 门禁通过；elapsed 248.6s；增速 2.29–2.49%、劳动份额 48.7–63.6%、失业峰值 7.67–9.86%、政府债务绝对值 ≤21.27%、家庭债务/GDP ≤41.2%、家庭资产/GDP ≤3.54×季度、资源≥75.4%、最大回撤 −3.5%～−6.6%）；与 seeds 42–49 合并 16 条 200 年路径全部通过。
+- `ensemble200y_c_summary.json`：补充 200 年随机集合（seeds 58–73，16 路径；16/16 门禁通过；elapsed 364.5s；增速 2.25–2.49%、劳动份额 48.2–63.6%、失业峰值 7.94–11.79%、政府债务绝对值 ≤24.81%、家庭债务/GDP ≤42.5%、家庭资产/GDP ≤3.73×季度、缺口 ≤5.39%、资源≥77.0%、最大回撤 −3.4%～−25.7%）；与 seeds 42–57 合计 32 条 200 年路径全部通过。
 - `pre_profit_v05_summary.json`：当前 v0.5 关闭利润—投资渠道对照（`config_hash=c0acc91c…`；elapsed 242.1s；Y_final 38,704、失业峰值 12.15%、家庭债务/GDP 43.5%、门禁通过）。
 
 复现命令（在仓库根目录）：
