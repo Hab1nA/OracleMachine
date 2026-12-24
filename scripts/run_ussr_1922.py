@@ -145,7 +145,7 @@ def main() -> None:
     gates = plausibility_gates(rows)
     cfg = resolved_config(pk, scenario, None)
     summary = {
-        "model": "socsim M2.7 realism (dual economy + wage-productivity + Engel + household debt)",
+        "model": "socsim M2.7 realism (dual economy + wage-productivity + Engel + household debt + profit-investment)",
         "pack": "ussr_1922", "pack_version": pk.meta.version,
         "config_hash": config_hash(cfg),
         "initial_year": 1922, "max_years": args.max_years,

@@ -4,7 +4,7 @@
 
 > **定位**：`socsim` 是**条件情景算术**，不是预测机器，也不输出“发现”式结论。它只回答：“**在显式假设 A 下**，政策/技术 P 的条件推演长什么样、对哪些假设敏感、哪些机制在起作用。” 账平 ≠ 模型正确；未做外部验证；不可外推。
 
-## 当前状态：M0 + M1 + M1.5（证据与语义层）+ M2（中观内核）+ M2.5（现实主义层）+ M2.6（第二轮细化）已完成
+## 当前状态：M0 + M1 + M1.5（证据与语义层）+ M2（中观内核）+ M2.5（现实主义层）+ M2.6（第二轮细化）+ M2.7（家庭债务存量）已完成
 
 | 里程碑 | 内容 | 状态 |
 |---|---|---|
@@ -12,10 +12,11 @@
 | **M1** 垂直切片（3 行业 × 6 职业组） | 归一化嵌套 CES 生产函数（σ_L / ρ / σ / κ）、`ad`（AI 要素份额，E 束成本份额）、滞后 `ad` 的 TFP 互补项；**基期闭式校准**（权重 = 基期成本份额）+ 基期 KKT 校验（<1e-5）；切片配给与规则 R（无投资）；切片需求（`C` 残差导出、`NX`/`G` 份额、`policy.gov_spending` 卡）；会计恒等式 **I3 / I4 / I10 / I12** 每季断言（相对残差 <1e-8，超限即抛 `InvariantViolation`）；切片 runner（确定性、`config_hash` 覆盖完整 pack+scenario）；`socsim run` 产出 parquet / `resolved_config.json` / `report.html`；消融钩子——通道 1「替代」（`ω→0` + 冻结 TFP 互补项），`T / A_k / I = T − A_k`；最小自包含 HTML 报告（内嵌 JSON、数据绑定、离线、转义防注入）；60 季性能实测约 11 ms；M1 门禁记录见 [`docs/m1_gate.md`](docs/m1_gate.md) | ✅ |
 | **M1.5** 证据与语义层 | 历史观测契约 `ObservationSet` + `socsim replay`（calibration/holdout 分离、pending/active 指标、季度/年度期间对齐）；政策卡 `implementation: {realization_rate, lag_quarters}`；`theory_commitment` + `h_base` 劳动时间账 + `value_choice` 报告节；消融「互补-生产率」通道；`socsim proposal validate` + 运行清单 | ✅ |
 | **M2** 中观内核（全网格 10×12） | `pack schema_version=2` + M2 data（`consumption`/`investment`/`tax`/`deciles`/`demography`/`skill_distance`/`markup`/`industry_growth`/`io`/`ownership`）+ 24 个 M2 固定标量；[meso.py](src/socsim/meso.py)：技术块（θ/q_A/α(t)/g_i/κ_i/ν_i/x_t）、生产与完整规则 R（投资回写/`r'_j`/分位消费缩放）、短长期联合成本最小化（[cost.py](src/socsim/mechanisms/cost.py)，SLSQP + 多初值 + 基期 KKT）、价格/工资、完整劳动市场（三源候选池/技能距离/再培训/I2 流量）、确定性分位账本 + LES、税收/转移/债务 + 整季融资固定点（tax/cut/mixed）与 earmark；全部 15 类场景卡（[meso_policy.py](src/socsim/meso_policy.py)）；6 通道消融 + Shapley（[ablation.py](src/socsim/ablation.py)）；I1–I8、I10、I12–I14（I9 微观层与 I11 跨运行消融不适用）每季断言与中性基线稳定性/性能门禁；理论 v0.2 劳动价值/剩余价值率/阶级所有权账（[theory_v02.py](src/socsim/theory_v02.py)）；LLM 提案生成器（[llm_proposal.py](src/socsim/llm_proposal.py) + `scripts/propose_with_llm.py`）；`socsim run/replay --engine meso`；中国 2024 回放 calibration 14 条全部比较（平均相对误差 ~0.17%），失业率 5.14% vs 5.1% | ✅ |
-| **M2.5** 现实主义层（可选，`pack.data.realism` 启用） | [realism.py](src/socsim/realism.py)：二元经济（正式网格 + 小农家庭：土地约束 `Y_p∝P^0.7`、自给/市场销售、迁移与回流、吸收上限）；工资—生产率—分配冲突（劳动份额目标、城市化/产业后备军内生目标、失业 gap、非对称粘性、工资偿付能力上限）；劳动市场（三源匹配/技能距离/摩擦离职/裁员上限/劳动囤积/参与率上限 88%/职业替代弹性 0.5/稳健 SLSQP 热启动/有限小农吸收）；投资（适应性预期、解析 K*、维护投资下限 85%、投资率上限 40%、可选 AR(1) 冲击）；财政（逆周期 stabilizer、支出下限、债务目标/反馈）；技术—人口—资源（TFP/技术/人口递减路径、资源存量/效率/稀缺弹性、AI 因子置零）；固定相对价格实际量模型 `p≡1`；`plausibility_gates` 合理性门禁；可选随机冲击 + 种子化集合脚本。USSR v0.2 包启用该层；旧包保持 M2 行为 | ✅ |
-| **M2.6** 第二轮审计细化 | 修复劳动份额目标被基期份额稀释（`w_target` 显式乘 `share_target/base_labor_share`，均衡 `s=s*`）；Engel 一致 LES 边际预算份额（农业 0.18/工业 0.27/服务 0.55，γ 反解保持基期消费构成与 60% 生存底线）与政府支出构成先验（不再等于增加值份额）；产业后备军系数 0.30→0.10 抑制工资-led 需求的高失业正反馈；USSR 包 **v0.3**；200 年轨迹劳动份额 **52.4–59.25%**、失业率 **4.3–8.53%**、农业占比 **50→15.5%**（最低 12.2%）、服务业 **30→55.2%**、全门禁通过；8 路径集合 **8/8** 通过。审计见 [`docs/m26_secondary_audit.md`](docs/m26_secondary_audit.md) | ✅ |
+| **M2.5** 现实主义层（可选，`pack.data.realism` 启用） | [realism.py](src/socsim/realism.py)：二元经济（正式网格 + 小农家庭：土地约束 `Y_p∝P^0.7`、自给/市场销售、迁移与回流、吸收上限）；工资—生产率—分配冲突（劳动份额目标、城市化/产业后备军内生目标、失业 gap、非对称粘性、工资偿付能力上限）；劳动市场（三源匹配/技能距离/摩擦离职/裁员上限/劳动囤积/参与率上限 88%/职业替代弹性 0.5/稳健 SLSQP 热启动/有限小农吸收）；投资（适应性预期、解析 K*、维护投资下限 85%、投资率上限 40%、可选 AR(1) 冲击）；财政（逆周期 stabilizer、支出下限、债务目标/反馈）；技术—人口—资源（TFP/技术/人口递减路径、资源存量/效率/稀缺弹性、AI 因子置零）；固定相对价格实际量模型 `p≡1`；`plausibility_gates` 合理性门禁；可选随机冲击 + 种子化集合脚本。USSR v0.2+ 包启用该层（当前 v0.4）；旧包保持 M2 行为 | ✅ |
+| **M2.6** 第二轮审计细化 | 修复劳动份额目标被基期份额稀释（`w_target` 显式乘 `share_target/base_labor_share`，离散平滑下终值接近目标、差约 0.6pp）；Engel 一致 LES 边际预算份额（农业 0.18/工业 0.27/服务 0.55，γ 反解保持基期消费构成与 60% 生存底线）与政府支出构成先验（不再等于增加值份额）；产业后备军系数 0.30→0.10 抑制工资-led 需求的高失业正反馈；USSR 包 **v0.3**；200 年轨迹劳动份额 **52.4–59.25%**、失业率 **4.3–8.53%**、农业占比 **50→15.5%**（最低 12.2%）、服务业 **30→55.2%**、全门禁通过；8 路径集合 **8/8** 通过。审计见 [`docs/m26_secondary_audit.md`](docs/m26_secondary_audit.md) | ✅ |
+| **M2.7** 家庭债务存量与信贷约束 | 家庭负储蓄显式化为债务存量（初始 0；利息 `r·D` 付给国家银行/政府并保持 I5/I7 闭合；正储蓄偿还；上限 0.60×年化可支配收入）；启用利润—投资渠道（敏感度 0.8/目标 0.42）稳定低目标集合路径；I5 债务流量/I12/`household_debt_bounded` 门禁；USSR 包 **v0.4**；200 年轨迹：家庭债务 1929–1930 峰值 219 亿元（0.50×季度 GDP）→1934 偿还至 0；实际产出 343.3→37,671、劳动份额 52.4–59.56%、失业峰值 7.99%、门禁 **8/8** 通过。见 [`docs/m27_household_debt.md`](docs/m27_household_debt.md) | ✅ |
 
-**测试**：`uv run pytest -q` → **182 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；M2 数值以 C 级占位数据（io/ownership/分位表/消费投资参数等）初始化，非官方校准；`h_base` 中国包 44h/周、mini_slice 40h/周，为 C 级测量选择先验。升级提示：pack 现需包含 `h_base` 与 M2 data 块；M2.5 仅对含 `data.realism` 的 pack 启用。
+**测试**：`uv run pytest -q` → **183 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；M2 数值以 C 级占位数据（io/ownership/分位表/消费投资参数等）初始化，非官方校准；`h_base` 中国包 44h/周、mini_slice 40h/周，为 C 级测量选择先验。升级提示：pack 现需包含 `h_base` 与 M2 data 块；M2.5 仅对含 `data.realism` 的 pack 启用。
 
 ## 快速开始
 
@@ -71,7 +72,7 @@ uv run python scripts/propose_with_llm.py china_coarse parameter sigma --dry-run
 
 ## 1922 年苏联建国环境包（`packs/ussr_1922/`）
 
-把机器的“社会”初始化为 **1922 年苏联建国时（NEP 初期）** 的粗颗粒历史环境：**10 行业组 × 12 职业组 = 120 单元**；v0.3 起启用 M2.5 现实主义层与 M2.6 第二轮细化（工资目标对齐 + Engel/结构需求），把农业 ×“农业劳动者”单元（约 **4,137 万**）拆为小农家庭部门，与正式网格（约 **1,863 万** 就业）共同构成 6,000 万总就业。
+把机器的“社会”初始化为 **1922 年苏联建国时（NEP 初期）** 的粗颗粒历史环境：**10 行业组 × 12 职业组 = 120 单元**；v0.4 起启用 M2.5 现实主义层、M2.6 第二轮细化（工资目标对齐 + Engel/结构需求）与 M2.7 家庭债务存量，把农业 ×“农业劳动者”单元（约 **4,137 万**）拆为小农家庭部门，与正式网格（约 **1,863 万** 就业）共同构成 6,000 万总就业。
 
 - `packs/ussr_1922/pack.yaml`：由 `scripts/build_ussr_pack.py` 生成；来源、推导与限制见 [`packs/ussr_1922/SOURCES.md`](packs/ussr_1922/SOURCES.md)。
 - 外部锚点（只使用 1922 年及之前的初始信息）：Maddison Project Database 2020 对 **1922 年起点** 的 GDP per capita **974** 2011 int$；1920 年人口约 136.8m，以一般 1.5%/年增长先验推到 1922 年约 **1.41 亿**（不使用 1922 年后普查）；GDP 约 **1,373 亿元 2011 国际元/年**（季度 343.3 亿元/季）；就业约 **6,000 万**（农业 75%）、正式部门劳动份额锚 50%、政府消费/GDP 12%、无 AI（暴露度 0.02、`ai_share_0=0.002`）、`io/ownership` 等 M2 数据为 C 级历史占位或一般先验。
@@ -86,8 +87,8 @@ uv run python scripts/propose_with_llm.py china_coarse parameter sigma --dry-run
   uv run python scripts/run_ussr_1922.py --progress-every 80
   #   → runs/ussr_1922_200y_realism/{summary.json, trajectory.json, trajectory.csv, progress.log}
   ```
-- M2.6 结果（200 年 = 800 季，`stop_reason=year_limit`）：实际总产出 343.3→38,234 亿元/季（×111.4，年均 2.39%）；劳动份额 **52.4%–59.25%**（随城市化/议价力上升，接近内生目标）；失业率 **4.3%–8.53%**（峰值 1925 年，成熟期约 4.5–4.9%）；政府赤字/GDP ±1.1%；债务/GDP −20.5%～+20.7%；资源剩余 ≥86.2%；农业占比 50.0%→15.5%（最低 12.2%）、工业 20.0%→29.4%（1957 峰值 34.3%）、服务业 30.0%→55.2%；`plausibility_gates` 7/7 全部通过。原 M2 的“十年萧条 75.9% 失业→劳动份额 1.39→劳动份额→0 与 GDP×10²¹”轨迹作为反例保留在 `docs/ussr_1922_long_run.md` / `docs/m25_realism_audit.md` 的对照分析中。
-- 说明：M2.6/M2.5 为单国、固定相对价格（`p≡1`）实际量模型，不模拟多国世界体系/外贸/汇率/货币通胀；“世界环境”体现为 1922 年苏联的初始结构、技术/资本条件与 NEP 混合经济占位（净出口设 0 作封闭近似）；M2.6 增加 Engel 一致需求结构、政府支出构成先验与工资目标对齐；历史包为粗颗粒锚点，不是官方统计重建，也不以复现现实苏联历史为目标。
+- M2.7 结果（200 年 = 800 季，`stop_reason=year_limit`，pack v0.4）：实际总产出 343.3→**37,671** 亿元/季（×109.7，年均 2.38%）；劳动份额 **52.41%–59.56%**（年均 58.35%，末期 59.17%）；失业率 **4.32%–7.99%**（峰值 1925 年，末期 5.44%）；政府赤字/GDP ±1.1%；政府债务/GDP −20.5%～+19.5%；家庭债务 1929–1930 峰值 219 亿元（0.50×季度 GDP）→1934 偿还至 0；资源剩余 ≥86.2%；农业占比 50.0%→16.8%（最低 12.9%）、工业 20.0%→29.2%（1956 峰值 34.3%）、服务业 30.0%→54.0%；`plausibility_gates` **8/8** 全部通过。M2.6（commit `4d6acdb` 快照）结果 343.3→38,234、劳动份额 52.4–59.25%、农业 50→15.5%、服务业 30→55.2% 见 `docs/m26_secondary_audit.md`；原 M2 的“十年萧条 75.9% 失业→劳动份额 1.39→劳动份额→0 与 GDP×10²¹”轨迹作为反例保留在 `docs/ussr_1922_long_run.md` / `docs/m25_realism_audit.md` 的对照分析中。
+- 说明：M2.7/M2.6/M2.5 为单国、固定相对价格（`p≡1`）实际量模型，不模拟多国世界体系/外贸/汇率/货币通胀；“世界环境”体现为 1922 年苏联的初始结构、技术/资本条件与 NEP 混合经济占位（净出口设 0 作封闭近似）；M2.6 增加 Engel 一致需求结构、政府支出构成先验与工资目标对齐，M2.7 增加家庭债务存量/信贷约束；历史包为粗颗粒锚点，不是官方统计重建，也不以复现现实苏联历史为目标。
 
 ## 场景卡（M1 支持范围）
 
@@ -95,7 +96,7 @@ uv run python scripts/propose_with_llm.py china_coarse parameter sigma --dry-run
 name: "slice: +5pp gov spending"
 pack: mini_slice
 seed: 42
-horizon: { start_year: 2025, years: 2 }     # 1–50 年；>20 年告警
+horizon: { start_year: 2025, years: 2 }     # 1–200 年；>20 年告警（200 年仅长程历史推演）
 cards:
   - type: policy.gov_spending
     delta_gdp_share: 0.05                   # [-0.1, 0.1]，占潜在产出
@@ -107,7 +108,7 @@ cards:
 
 - 同字段多卡：按出现顺序**后者覆盖前者**（last-wins）；M2 引擎按卡片的 `implementation.lag_quarters` 做季度级激活。
 - CLI 退出码：`0` 成功；`2` 校验失败（坏 YAML / schema / 未知参数 / 越界等，一次列全）；`3` 运行期不变式失败（`InvariantViolation`）；`4` 内部错误。
-- 引擎：`--engine slice`（默认 M1 切片，仅实现 `policy.gov_spending`）；`--engine meso`（M2 中观内核，实现全部 15 类卡片、融资固定点与 earmark；若 pack 带 `data.realism`（如 `ussr_1922` v0.2），`run_meso` 自动分派到 M2.5 现实主义层并返回 `engine=meso_realism`）。`validate --engine meso` 校验 M2 场景。`packs/china_coarse/pack.yaml` 为锚点包 v0.2（含 M2 data 块，非官方校准；正式标定见 M4 路线）。
+- 引擎：`--engine slice`（默认 M1 切片，仅实现 `policy.gov_spending`）；`--engine meso`（M2 中观内核，实现全部 15 类卡片、融资固定点与 earmark；若 pack 带 `data.realism`（如 `ussr_1922` v0.4），`run_meso` 自动分派到 M2.5 现实主义层并返回 `engine=meso_realism`）。`validate --engine meso` 校验 M2 场景。`packs/china_coarse/pack.yaml` 为锚点包 v0.2（含 M2 data 块，非官方校准；正式标定见 M4 路线）。
 
 ## 目录结构
 
@@ -123,8 +124,8 @@ packs/
   ussr_1922/history/1922_base.yaml  # 1922 基期锚点观测
 scenarios/examples/*.yaml           # 示例场景（切片 3 个 + 中国包 4 个 + 苏联 1 个）
 scripts/build_china_pack.py         # 中国粗颗粒包建包脚本（IPF / 工资 / 暴露度 / 资本 / M2 数据）
-scripts/build_ussr_pack.py          # 1922 苏联建国环境包建包脚本（含 M2.5 二元经济拆分 + M2.6 结构需求/工资目标）
-scripts/run_ussr_1922.py            # 1922 苏联 200 年独立推演（M2.6/M2.5 现实主义层；无 1922 后历史输入）
+scripts/build_ussr_pack.py          # 1922 苏联建国环境包建包脚本（M2.5 二元经济 + M2.6 结构需求/工资目标 + M2.7 家庭债务）
+scripts/run_ussr_1922.py            # 1922 苏联 200 年独立推演（M2.7/M2.6/M2.5 现实主义层；无 1922 后历史输入）
 scripts/sensitivity_ussr_1922.py    # 关键先验的方向性敏感性检查（默认 40 年；支持 --years 200 --out-dir）
 scripts/ensemble_ussr_1922.py       # 种子化 8 路径 × 60 年集合（TFP/投资冲击 + 参数抽样；周期/回撤/门禁）
 scripts/analyze_ussr_1922.py        # 200 年轨迹的一般社会科学规律一致性检查（Okun/工资—生产率等）
@@ -139,7 +140,7 @@ src/socsim/
   accounting.py                     # I3 / I4 / I10 / I12 断言（相对残差 1e-8）
   runner.py                         # 切片 runner（确定性 / config_hash / 序列记录）
   meso.py                           # M2 中观内核（技术/生产/规则 R/劳动/价格/财政/分位/融资/消融）
-  realism.py                        # M2.5/M2.6 现实主义层（二元经济/工资—生产率—分配冲突/劳动摩擦/投资财政稳定器/资源人口/门禁）
+  realism.py                        # M2.5–M2.7 现实主义层（二元经济/工资—分配冲突/劳动摩擦/投资财政/资源人口/家庭债务/门禁）
   meso_policy.py                    # M2 全部 15 类卡片 → 逐季参数路径解析
   ablation.py                       # 消融钩子（替代/互补）与 M2 6 通道消融 + Shapley
   replay.py                         # 历史观测契约 / 回放比对 / 指标 extractor
@@ -149,7 +150,7 @@ src/socsim/
   datafeas.py                       # IPF / 十等分拟合 / 暴露度覆盖率 / 验收阈值
   report/                           # build.py + template.html.j2（自包含离线 HTML）
   cli.py                            # socsim validate / run / replay / proposal
-tests/                              # 182 个测试（pytest；含 test_realism.py / 更新后的 test_ussr_pack.py）
+tests/                              # 183 个测试（pytest；含 test_realism.py / 更新后的 test_ussr_pack.py）
 docs/
   superpowers/specs/2026-12-21-social-simulator-design.md   # 设计文档 v0.4.2
   superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md   # M0+M1 实施计划（14 任务）
@@ -158,7 +159,8 @@ docs/
   m2_gate.md                        # M2 门禁记录与性能实测
   m25_realism_audit.md              # M2→M2.5 反社会规律审计、修复设计、200 年结果与限制
   m26_secondary_audit.md            # M2.6 第二轮审计：劳动份额目标稀释、Engel/结构转型反转、工资-led 稳定化
-  ussr_1922_long_run.md             # 1922 苏联环境 200 年独立推演记录（M2.6；含原 M2 反例对照）
+  m27_household_debt.md             # M2.7 家庭债务存量与信贷约束（v0.4）
+  ussr_1922_long_run.md             # 1922 苏联环境 200 年独立推演记录（M2.7；含原 M2 反例对照）
 ```
 
 ## 文档
@@ -170,9 +172,10 @@ docs/
 - **M2 门禁记录**：[`docs/m2_gate.md`](docs/m2_gate.md)
 - **M2.5 现实主义审计**：[`docs/m25_realism_audit.md`](docs/m25_realism_audit.md)
 - **M2.6 第二轮审计（工资目标 + Engel/结构转型）**：[`docs/m26_secondary_audit.md`](docs/m26_secondary_audit.md)
+- **M2.7 家庭债务存量与信贷约束**：[`docs/m27_household_debt.md`](docs/m27_household_debt.md)
 - **1922 苏联 200 年独立推演**：[`docs/ussr_1922_long_run.md`](docs/ussr_1922_long_run.md)
 
-## 已知边界与模型约定（M2 / M2.5 / M2.6 阶段）
+## 已知边界与模型约定（M2 / M2.5 / M2.6 / M2.7 阶段）
 
 - **参考模型**：全实际量（无名义量/货币/通胀/金融）；无中间投入 IO 最终需求联动、无贸易/汇率/全球价值链、无家庭资产负债表与财富动态、无迁移/老龄化内生、无企业异质性；微观采样人口层属 M3，LHS/MC/PRCC 属 M5。这些是模型边界与后验扩展方向。
 - **M1 切片**：固定 `p≡1`、固定工资/就业/资本；仅 `policy.gov_spending`。**M2 引擎**：动态价格/工资/就业/资本/财政/分位账本，全部 15 类卡片、融资固定点与 earmark、6 通道消融与 Shapley。**M2.5 现实主义层**（`data.realism` 启用，如 `ussr_1922`）：二元经济/小农家庭、工资—生产率—分配冲突（含城市化/产业后备军内生目标）、劳动市场摩擦/自然失业/劳动囤积、有限农村吸收、投资/财政稳定器、技术人口资源约束、AI 因子禁用、固定相对价格；单国、无货币/金融/开放世界（开放经济为可选默认关闭模块），参数为 C 级一般先验；realism 模式下 `policy.financing` / `policy.retraining` / `policy.robot_tax` 与全部 4 类 `tech.*` 卡（`ai_progress`/`exposure`/`new_tasks`/`complementarity`）未接线语义并由 `validate` 明确拒绝（其余政策卡可用）；详见 `docs/m25_realism_audit.md`。**M2.6 第二轮细化**：工资目标按 `share_target/base_labor_share` 对齐（离散平滑下终值接近目标，约差 0.6pp）、Engel 一致 LES 边际预算份额与政府支出构成先验、产业后备军系数 0.30→0.10 抑制工资-led 高失业正反馈；详见 `docs/m26_secondary_audit.md`。
@@ -180,12 +183,12 @@ docs/
 - **理论承诺**：`theory_commitment` + `value_choice` 标签 + `h_base` 劳动时间账；M2 另输出 theory v0.2 劳动价值 `(I−A^T)^{-1}l`、必要/剩余劳动时间、剥削率代理、资本收入按国有/私营/外资归属性拆分；`io.A/ownership` 为 C 级占位先验，**不是官方投入产出表或所有权统计**；`capital_share=GOS/Y` 不是剥削率。
 - **模型数值**：M2 的 `deciles/demography/skill_distance/markup/industry_growth/io/ownership` 与多数固定标量为 C 级占位/先验；M2 基期闭合用内部税收标化倍率与有效储蓄率使 `Def0=0` 且 LES 消费=C0（不改变 pack 原始锚点记录）；`g^w/s_bar/ret/nx_share/pen_t` 为价值/标定选择（`value_choice`）。
 - **提案与 LLM**：`socsim proposal validate` 只校验提案 schema 与目标 registry，不执行、不合并；`scripts/propose_with_llm.py` 通过环境变量调用 OpenAI-compatible 接口并强制走同一校验，LLM 不进入运行/核算回路。
-- **性能**：M2 中性 mini 60 季实测约 56 ms（`tests/test_meso_stability.py` 打印）；含政策冲击/中国 10×12 联合成本求解的耗时随求解次数增加，实测记录在测试与 CI 输出中。切片 60 季约 11 ms。M2.6/M2.5 苏联 200 年（800 季、10×12 网格、鲁棒 SLSQP 热启动）实测约 3.2 分钟（193.7 秒）；`runs/ussr_1922_200y_realism/` 记录最终轨迹与门禁。
+- **性能**：M2 中性 mini 60 季实测约 56 ms（`tests/test_meso_stability.py` 打印）；含政策冲击/中国 10×12 联合成本求解的耗时随求解次数增加，实测记录在测试与 CI 输出中。切片 60 季约 11 ms。M2.7/M2.6/M2.5 苏联 200 年（800 季、10×12 网格、鲁棒 SLSQP 热启动）实测约 2.9–3.2 分钟（最终 M2.7 181.8 秒）；`runs/ussr_1922_200y_realism/` 记录最终轨迹与门禁。
 - 切片/占位数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录官方来源与状态；`h_base` 为中国包 44h/周 / mini_slice 40h/周，属 C 级测量选择先验。
 
-## 路线图（已完成 M2 + M2.5 + M2.6；后续里程碑）
+## 路线图（已完成 M2 + M2.5 + M2.6 + M2.7；后续里程碑）
 
-- **已完成**：M0（脚手架/数据可行性）、M1（垂直切片）、M1.5（证据与语义层）、M2（中观内核：长短期联合成本最小化、完整劳动市场/再培训、全部 15 类卡与融资固定点/earmark、6 通道消融+Shapley、稳定性/性能门禁、理论 v0.2、LLM 提案生成器）、M2.5（现实主义层：二元经济/小农家庭、工资—生产率—分配冲突、劳动摩擦/劳动囤积、投资/财政稳定器、技术—人口—资源约束、合理性门禁；1922 苏联 200 年独立推演）、M2.6（第二轮细化：劳动份额目标对齐、Engel 一致需求结构、政府支出构成先验、产业后备军系数修正；v0.3 重跑与集合/敏感性）。
+- **已完成**：M0（脚手架/数据可行性）、M1（垂直切片）、M1.5（证据与语义层）、M2（中观内核：长短期联合成本最小化、完整劳动市场/再培训、全部 15 类卡与融资固定点/earmark、6 通道消融+Shapley、稳定性/性能门禁、理论 v0.2、LLM 提案生成器）、M2.5（现实主义层：二元经济/小农家庭、工资—生产率—分配冲突、劳动摩擦/劳动囤积、投资/财政稳定器、技术—人口—资源约束、合理性门禁；1922 苏联 200 年独立推演）、M2.6（第二轮细化：劳动份额目标对齐、Engel 一致需求结构、政府支出构成先验、产业后备军系数修正；v0.3 重跑、敏感性 8/8 与集合 8/8）、M2.7（家庭债务存量/信贷约束；v0.4 重跑与门禁 8/8）。
 - **M3 微观配额采样层**：先 1 后余数配额、层内 raking 权重、整数事件、空层补充与重定龄、末位保护、固定 N、抽样噪声、I9 门禁。
 - **M4 参数包与校准**：`china_coarse` 正式填数、`g^w` 与中心值标定、留出对照、反演一致性/唯一性、体检。
 - **M5 不确定性、稳定性与追踪**：LHS/MC（meso-only, 400）、PRCC+bootstrap、结构网格、方向测试、依赖追踪、MC 预算硬门禁。

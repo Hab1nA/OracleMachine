@@ -45,9 +45,11 @@ def test_ussr_pack_validates_and_anchors():
     assert sum(pk.data.consumption.beta[5:]) > 0.50
     assert sum(pk.data.consumption.beta) == pytest.approx(1.0)
     assert all(g > 0.0 for g in pk.data.consumption.gamma)
-    # M2.7：家庭债务存量参数（初始 0，上限 0.60×年化可支配收入）
+    # M2.7：家庭债务存量参数（初始 0，上限 0.60×年化可支配收入）与利润—投资渠道
     assert rb.household_debt_0_to_gdp == pytest.approx(0.0)
     assert rb.household_debt_limit_ratio == pytest.approx(0.60)
+    assert rb.investment_profit_sensitivity == pytest.approx(0.8)
+    assert rb.profit_share_target == pytest.approx(0.42)
 
 
 def test_ussr_slice_and_meso_run(tmp_path):

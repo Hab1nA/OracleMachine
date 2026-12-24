@@ -1,6 +1,6 @@
 # M2 → M2.5 现实主义审计：1922 年独立推演中的反社会规律特征与修复
 
-> 更新（v0.3 / M2.6）：本文件 §3–§4.2 记录第一轮 M2.5 基线（commit `b591c97`）的审计与结果；第二轮发现（劳动份额目标被基期份额稀释、Engel/结构转型反转）及最终结果见 [`docs/m26_secondary_audit.md`](m26_secondary_audit.md) 与 [`docs/ussr_1922_long_run.md`](ussr_1922_long_run.md)。
+> 更新（v0.4 / M2.7）：本文件是**第一轮 M2.5 历史审计**（commit `b591c97`）的记录；§2 的组合设计（`share_target_unemployment_sensitivity=0.30`、`γ=6%·C0`、I14 旧表述等）与 §3–§4.2 的数字代表当时基线，已被第二轮/第三轮细化修正（M2.6：工资目标对齐、Engel 需求/政府支出构成、产业后备军系数 0.10；M2.7：家庭债务存量/信贷约束）。最终结果与门禁以 [`docs/m26_secondary_audit.md`](m26_secondary_audit.md)、[`docs/m27_household_debt.md`](m27_household_debt.md)、[`docs/ussr_1922_long_run.md`](ussr_1922_long_run.md) 为准；旧 M2.5 基线轨迹已被最终运行覆盖，旧数字未归档于 git（可复现：checkout `b591c97` 后运行 `scripts/run_ussr_1922.py`）。
 
 > 约束：只使用 **1922 年初始世界环境** 与一般社会科学/马克思主义理论先验；不读取任何 1922 年之后的历史观测、事件、政策或结果；目标不是复现现实苏联轨迹，而是让独立推演不违背人类社会运行的一般规律。1922 年人口锚点由 **1920 年约 136.8m** 与一般 1.5%/年增长先验推到 141m，**不使用 1926 年普查**；Maddison 2020 仅用于 1922 年起点的人均 GDP 估计。
 
