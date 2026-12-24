@@ -125,7 +125,6 @@ def test_replay_observation_validation_errors():
     cases = [
         _o(indicator="bogus"),
         _o(unit="wrong"),
-        _o(indicator="unemployment_rate", unit="%", model_support="active"),  # unsupported active
         _o(indicator="industry_value_share", unit="share (0-1)"),  # missing industry
         _o(indicator="industry_value_share", unit="share (0-1)", industry="nope"),
         _o(industry="agri"),  # industry not allowed for gdp_annual
@@ -133,6 +132,11 @@ def test_replay_observation_validation_errors():
     for o in cases:
         errs = validate_observation_set(_obs_set("mini_slice", [o]), pk)
         assert errs, o
+    # active 的 unemployment_rate 在 M1 缺该序列时降级为 pending_model，不报校验错
+    res_m1 = run_slice(pk, load_scenario(Path("scenarios/examples/00_slice_baseline.yaml")))
+    obs_u = _obs_set("mini_slice", [_o(indicator="unemployment_rate", unit="%", value=5.3)])
+    rr_u = evaluate_replay(res_m1, obs_u, pk)
+    assert rr_u.rows[0]["status"] == "pending_model"
     obs = _obs_set("mini_slice", [
         _o(period="2025"), _o(period="2025"),
     ])

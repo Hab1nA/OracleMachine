@@ -144,7 +144,7 @@ observations:
     source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
     source_grade: A
     split: holdout
-    model_support: pending
+    model_support: active
     note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
   - indicator: unemployment_rate
     period: "2021"
@@ -153,7 +153,7 @@ observations:
     source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
     source_grade: A
     split: holdout
-    model_support: pending
+    model_support: active
     note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
   - indicator: unemployment_rate
     period: "2022"
@@ -162,7 +162,7 @@ observations:
     source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
     source_grade: A
     split: holdout
-    model_support: pending
+    model_support: active
     note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
   - indicator: unemployment_rate
     period: "2023"
@@ -171,7 +171,7 @@ observations:
     source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
     source_grade: A
     split: holdout
-    model_support: pending
+    model_support: active
     note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
   - indicator: unemployment_rate
     period: "2024"
@@ -180,5 +180,5 @@ observations:
     source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
     source_grade: A
     split: holdout
-    model_support: pending
+    model_support: active
     note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"

@@ -1136,12 +1136,12 @@ params:
     source_grade: C
   q_A_decline_annual:
     class: fixed
-    low: 0.03
-    high: 0.03
+    low: 0.0
+    high: 0.0
     dist: fixed
-    value: 0.03
+    value: 0.0
     frequency: year
-    source: AI 资本价格年下降率 3%（C 级占位；由 tech.ai_progress 卡覆盖）
+    source: AI 资本价格年下降率默认 0（C 级占位；由 tech.ai_progress 卡覆盖）
     source_grade: C
   s_bar:
     class: fixed

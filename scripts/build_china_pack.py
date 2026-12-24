@@ -1,4 +1,4 @@
-"""构建 packs/china_coarse/pack.yaml —— socsim 中国粗颗粒参数包 v0.1。
+"""构建 packs/china_coarse/pack.yaml —— socsim 中国粗颗粒参数包 v0.2（含 M2 data 块）。
 
 用法（仓库根目录）：
     uv run python scripts/build_china_pack.py
@@ -10,7 +10,8 @@
   3) AI 暴露度：Frey–Osborne 自动化概率与 Eloundou LLM 暴露代理的等权平均 × 行业调制；
   4) Y0 = 分行业增加值份额 × GDP/4；K^C 由 Y0 − V_Z 残差反解（使劳动份额 = 52%）；
   5) NX_share 行业分摊、G_share（切片占位约定：按增加值份额）、g_share=政府消费/GDP；
-  6) 19 个 free 参数（与 mini_slice 相同的文献/先验）+ 9 个 fixed 参数（中国 2024 锚点 + h_base）。
+  6) 19 个 free 参数 + 33 个 fixed 参数（9 个切片/基础 + 24 个 M2 标量；M2 标量为 C 级占位）
+     + M2 data 块（消费/投资/税/分位/人口/技能距离/加成/行业增速，C 级占位）。
 
 诚实的说明：这是粗颗粒近似锚点（A/B/C 级混合），不是官方校准的 CGE。
 """
@@ -133,7 +134,7 @@ IND_FACTOR = np.array([0.85, 0.90, 0.75, 0.95, 0.85, 0.85, 1.10, 1.10, 1.00, 0.9
 # 净出口行业分摊（除制造业外，先验值：份额 of 本行业 Y0；制造业由总量残差反解）
 NX_OTHER = np.array([-0.01, 0.0, 0.0, -0.02, 0.0, -0.03, 0.01, -0.01, 0.0, 0.0])
 
-# 参数（free 19：与 mini_slice 同源的文献/先验；fixed 9：中国 2024 锚点 + h_base）
+# 参数（free 19：与 mini_slice 同源的文献/先验；fixed 33：9 个基础锚点 + 24 个 M2 标量占位）
 FREE_PARAMS = {
     "sigma": dict(value=1.0, low=0.3, high=3.0, dist="uniform", frequency="n/a",
                   source="文献区间（C 级）；Chirinko(2008) 0.4–0.6；Havránek et al.(2019) 均值≈0.9（校正后≈0.3）",
@@ -206,7 +207,7 @@ FIXED_PARAMS = {
     "g_w": dict(value=0.0037, frequency="quarter", source="工资常模季度增速 0.37%/季（≈1.5%/年，C 级占位；M4 校准）",
                 source_grade="C", value_choice=True),
     "g_pop_annual": dict(value=-0.002, frequency="year", source="16+ 人口年增速 -0.2%（C 级占位；老龄化/负增长，M4 再校准）", source_grade="C"),
-    "q_A_decline_annual": dict(value=0.03, frequency="year", source="AI 资本价格年下降率 3%（C 级占位；由 tech.ai_progress 卡覆盖）", source_grade="C"),
+    "q_A_decline_annual": dict(value=0.0, frequency="year", source="AI 资本价格年下降率默认 0（C 级占位；由 tech.ai_progress 卡覆盖）", source_grade="C"),
     "s_bar": dict(value=0.05, frequency="n/a", source="平均储蓄率 5%（C 级占位；M4 标定）", source_grade="C", value_choice=True),
     "ret": dict(value=0.5, frequency="n/a", source="留存率 50%（C 级先验；M4 标定）", source_grade="C", value_choice=True),
     "nx_share": dict(value=0.0283788, frequency="n/a", source="净出口/支出法 GDP ≈2.84%（由 2024 净出口 38,289 亿元锚；C 级占位）", source_grade="C", value_choice=True),

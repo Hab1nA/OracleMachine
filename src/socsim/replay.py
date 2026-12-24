@@ -24,7 +24,7 @@ INDICATORS: dict[str, tuple[str, bool, bool]] = {
     "gov_share": ("share (0-1)", False, True),
     "nx_share": ("share (0-1)", False, True),
     "industry_value_share": ("share (0-1)", True, True),
-    "unemployment_rate": ("%", False, False),
+    "unemployment_rate": ("%", False, True),
 }
 
 _PERIOD_RE = re.compile(r"^(\d{4})(?:Q([1-4]))?$")
@@ -128,20 +128,26 @@ def _indices_for_period(res: RunResult, period: str) -> list[int]:
 def _per_quarter_values(res: RunResult, indicator: str, industry: str | None,
                         industries: tuple[str, ...]) -> np.ndarray:
     Y = np.asarray(res.series["Y"], float)
+    p = np.asarray(res.series["p"], float) if "p" in res.series else None
+    Yv = Y * p if p is not None else Y
     if indicator == "gdp_annual":
-        return Y.sum(axis=1) * 4.0
+        return Yv.sum(axis=1) * 4.0
     if indicator == "labor_share":
         W = np.asarray(res.series["W"], float)
-        return W.sum(axis=1) / Y.sum(axis=1)
+        return W.sum(axis=1) / Yv.sum(axis=1)
     if indicator == "gov_share":
         Gr = np.asarray(res.series["Gr"], float)
-        return Gr.sum(axis=1) / Y.sum(axis=1)
+        Grv = Gr * p if p is not None else Gr
+        return Grv.sum(axis=1) / Yv.sum(axis=1)
     if indicator == "nx_share":
         NXr = np.asarray(res.series["NXr"], float)
-        return NXr.sum(axis=1) / Y.sum(axis=1)
+        NXv = NXr * p if p is not None else NXr
+        return NXv.sum(axis=1) / Yv.sum(axis=1)
     if indicator == "industry_value_share":
         j = industries.index(industry)  # validator already checked
-        return Y[:, j] / Y.sum(axis=1)
+        return Yv[:, j] / Yv.sum(axis=1)
+    if indicator == "unemployment_rate":
+        return np.asarray(res.series["unemployment_rate"], float)[:, 0] * 100.0
     raise ValueError(f"unsupported indicator: {indicator!r}")
 
 
@@ -233,6 +239,10 @@ def evaluate_replay(res: RunResult, obs: ObservationSet, pack: Pack) -> ReplayRe
             rows.append({**base, "value_model": None, "error": None, "abs_error": None,
                          "rel_error": None, "sign_match": None, "status": "pending_model"})
             continue
+        if o.indicator == "unemployment_rate" and "unemployment_rate" not in res.series:
+            rows.append({**base, "value_model": None, "error": None, "abs_error": None,
+                         "rel_error": None, "sign_match": None, "status": "pending_model"})
+            continue
         model = _model_value(res, o, industries)
         if model is None:
             rows.append({**base, "value_model": None, "error": None, "abs_error": None,
@@ -259,6 +269,13 @@ def evaluate_replay(res: RunResult, obs: ObservationSet, pack: Pack) -> ReplayRe
     )
 
 
-def run_replay(pack: Pack, scenario: Scenario, obs: ObservationSet) -> tuple[RunResult, ReplayResult]:
-    res = run_slice(pack, scenario)
+def run_replay(pack: Pack, scenario: Scenario, obs: ObservationSet,
+               engine: str = "slice") -> tuple[RunResult, ReplayResult]:
+    if engine == "slice":
+        res = run_slice(pack, scenario)
+    elif engine == "meso":
+        from socsim.meso import run_meso
+        res = run_meso(pack, scenario)
+    else:
+        raise ValueError(f"unknown engine: {engine!r}")
     return res, evaluate_replay(res, obs, pack)

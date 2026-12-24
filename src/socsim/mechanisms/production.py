@@ -23,6 +23,57 @@ class SwitchState:
     complementarity: bool = True
 
 
+def evaluate_meso(grid: Grid, base: CalibratedBase, p: dict[str, float],
+                  L: np.ndarray, KC: np.ndarray, KA: np.ndarray, theta: float,
+                  ad_prev: np.ndarray, alpha: np.ndarray, t: int = 0,
+                  phi: float = 1.0, x: np.ndarray | None = None,
+                  g_i: np.ndarray | None = None, sw: SwitchState = SwitchState()) -> dict[str, np.ndarray]:
+    """M2 生产块（式 1–6）：在 evaluate 基础上加入 φ、动态暴露度 x、α(t)、g_i·t。"""
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        L = np.asarray(L, float)
+        L0 = grid.L0
+        x0 = grid.x
+        x_t = x0 if x is None else np.asarray(x, float)
+        safe_L0 = np.where(grid.mask, L0, 1.0)
+        base_ratio = np.where(grid.mask, L / safe_L0, 0.0)
+        e_ratio = np.where(grid.mask, (x_t / x0) * (phi * base_ratio), 0.0)
+        n_ratio = np.where(grid.mask, ((1.0 - x_t) / (1.0 - x0)) * (phi * base_ratio), 0.0)
+        u_L_E = ces(e_ratio, base.s_E, p["sigma_L"])
+        u_L_N = ces(n_ratio, base.s_N, p["sigma_L"])
+        u_ai = theta * np.asarray(KA, float) / (base.theta0 * base.KA0)
+
+        if sw.substitution:
+            rho = float(p["rho"])
+            u_E = ces(np.stack([u_L_E, u_ai], axis=-1),
+                      np.stack([1.0 - base.omega, base.omega], axis=-1), rho)
+            r = (rho - 1.0) / rho
+            ai_safe = np.where(u_ai > 0, u_ai, 1.0)
+            ai_r = np.where(u_ai > 0, np.power(ai_safe, r),
+                            np.where(r < 0, np.inf, np.where(r == 0, 1.0, 0.0)))
+            lr = np.power(np.where(u_L_E > 0, u_L_E, 1.0), r)
+            denom = (1.0 - base.omega) * lr + base.omega * ai_r
+            num = base.omega * ai_r
+            ad = np.where(u_L_E > 0, np.where(denom > 0, num / np.where(denom > 0, denom, 1.0), 0.0), 0.0)
+        else:
+            u_E = u_L_E
+            ad = np.zeros_like(u_ai)
+
+        alpha_arr = np.asarray(alpha, float)
+        u_Z = ces(np.stack([u_E, u_L_N], axis=-1),
+                  np.stack([alpha_arr, 1.0 - alpha_arr], axis=-1), float(p["sigma"]))
+        u_KC = np.asarray(KC, float) / base.KC0
+        u_F = ces(np.stack([u_KC, u_Z], axis=-1),
+                  np.stack([base.psi, 1.0 - base.psi], axis=-1), float(p["kappa"]))
+        gi = np.zeros(len(grid.industries)) if g_i is None else np.asarray(g_i, float)
+        complement = float(p["kappa_comp"]) * (np.asarray(ad_prev, float) - base.ad0) if sw.complementarity else 0.0
+        A = np.exp(gi * t + complement)
+        if not sw.substitution:
+            A = np.ones_like(u_F)  # M1 消融约定：关闭替代同时冻结互补项
+        Y_act = base.Y0 * A * u_F
+        return {"u_L_E": u_L_E, "u_L_N": u_L_N, "u_ai": u_ai, "u_E": u_E, "u_Z": u_Z,
+                "u_KC": u_KC, "u_F": u_F, "ad": ad, "A": A, "Y_act": Y_act}
+
+
 def evaluate(grid: Grid, base: CalibratedBase, p: dict[str, float],
              L: np.ndarray, KC: np.ndarray, KA: np.ndarray, theta: float,
              ad_prev: np.ndarray, sw: SwitchState) -> dict[str, np.ndarray]:

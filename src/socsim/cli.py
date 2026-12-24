@@ -9,15 +9,17 @@ def _build_parser() -> argparse.ArgumentParser:
     p_validate = sub.add_parser("validate", help="校验场景卡（对指定参数包）")
     p_validate.add_argument("scenario")
     p_validate.add_argument("--packs-dir", default="packs")
-    p_run = sub.add_parser("run", help="运行场景（M1：切片）")
+    p_run = sub.add_parser("run", help="运行场景（默认 M1 切片；--engine meso 运行 M2 中观）")
     p_run.add_argument("scenario")
     p_run.add_argument("-o", "--out", default="runs/latest")
     p_run.add_argument("--packs-dir", default="packs")
+    p_run.add_argument("--engine", choices=("slice", "meso"), default="slice")
     p_replay = sub.add_parser("replay", help="历史回放：运行场景并与观测比对")
     p_replay.add_argument("scenario")
     p_replay.add_argument("observations")
     p_replay.add_argument("-o", "--out", default="runs/replay")
     p_replay.add_argument("--packs-dir", default="packs")
+    p_replay.add_argument("--engine", choices=("slice", "meso"), default="slice")
     p_prop = sub.add_parser("proposal", help="模型提案校验（不执行/不合并）")
     p_prop_sub = p_prop.add_subparsers(dest="proposal_cmd", required=True)
     p_pv = p_prop_sub.add_parser("validate", help="校验提案文件")
@@ -104,10 +106,14 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
         try:
             if args.cmd == "replay":
-                res, replay_result = run_replay(pk, sc, obs)
+                res, replay_result = run_replay(pk, sc, obs, engine=args.engine)
             else:
-                from socsim.runner import run_slice
-                res = run_slice(pk, sc)
+                if args.engine == "meso":
+                    from socsim.meso import run_meso
+                    res = run_meso(pk, sc)
+                else:
+                    from socsim.runner import run_slice
+                    res = run_slice(pk, sc)
                 replay_result = None
             out = Path(args.out)
             _write_artifacts(res, sc, pk, out,
