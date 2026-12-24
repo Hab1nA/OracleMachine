@@ -84,7 +84,7 @@ def test_cli_validate_exit_codes(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "OK" in out
     bad = tmp_path / "bad.yaml"
-    d = _valid_scenario_dict(); d["horizon"]["years"] = 99
+    d = _valid_scenario_dict(); d["horizon"]["years"] = 201
     bad.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert main(["validate", str(bad), "--packs-dir", str(PACKS)]) == 2
 
