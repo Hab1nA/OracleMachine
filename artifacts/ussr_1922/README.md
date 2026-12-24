@@ -7,8 +7,10 @@
 - `200y_summary.json`、`stylized_facts.json`、`trajectory.csv`：最终 200 年结果（`runs/ussr_1922_200y_realism/` 副本；800 季、`stop_reason=year_limit`、elapsed 156.7s、`config_hash=b9c5349b…`、门禁 8/8、stylized 7/7；产出 343.3→38,172、劳动份额 52.41–59.47%、失业 4.39–8.91%、家庭债务峰值 159.3 亿元/38.3%→1937Q4 归零、家庭资产 0→1.85×GDP、政府债务/GDP −14.74%～+19.82%、资源 ≥89.13%、超额需求缺口 ≤3.38%/期末 2.69%）。
 - `ensemble_summary.json`：最终 8 路径 × 60 年集合（8/8 门禁通过；elapsed 144.1s；增速 3.82–4.34%、劳动份额 47.1–61.1%、失业峰值 7.59–14.71%、政府债务绝对值 ≤30.51%、家庭债务/GDP ≤60.7%、家庭资产/GDP ≤1.25×、资源≥95.97%、负增长季度 20–37/240、最大回撤 −1.05%～−1.87%）。
 - `ensemble32_summary.json`：扩展 32 种子 × 60 年标准集合（seeds 42–73；32/32 门禁通过；elapsed 446.3s；增速 3.43–4.34%、劳动份额 46.7–62.4%、失业峰值 7.59–17.37%、政府债务绝对值 ≤37.05%、家庭债务/GDP ≤63.0%、家庭资产/GDP ≤1.28×、资源≥95.68%）。
-- `ensemble32_wide48_summary.json`：宽范围 32 种子（seeds 100–131；target 0.48–0.65、feedback 0.5–1.0、migration 0.05–0.14、TFP 0.014–0.026、资源 10k–50k；**31/32 门禁通过**，seed 107 低目标+低反馈角失业 33.9% 被 `unemployment_bounded` 拒绝；其余 31 条增速 3.11–4.48%、失业峰值 ≤13.51%、债务≤29.17%、资源≥92.88%；全 32 条最大回撤 −1.36%～−2.98%）。
+- `ensemble32_wide48_summary.json`：宽范围边界探针（seeds 100–131；target 0.48–0.65、feedback 0.5–1.0、migration 0.05–0.14、TFP 0.014–0.026、资源 10k–50k；**31/32 门禁通过**，seed 107（target 0.4894/feedback 0.638）低目标+低反馈角失业 33.9% 被 `unemployment_bounded` 拒绝；据此 schema 下界由 0.48 收紧为 0.50）。
+- `ensemble32_wide50_summary.json`：宽范围 32 种子（schema 合法范围 target 0.50–0.65；其余同；**32/32 门禁通过**；elapsed 160.6s；增速 3.11–4.44%、劳动份额 48.0–69.6%、失业峰值 6.87–14.28%、政府债务绝对值 ≤30.89%、家庭债务/GDP ≤56.3%、家庭资产/GDP ≤1.37×、资源≥92.99%、最大回撤 −1.39%～−2.98%）。
 - `sensitivity_200y_summary.json`：200 年敏感性 8 变体（8/8 门禁通过；elapsed 501.5s；baseline 与主轨迹一致；增速 2.09–2.58%、劳动份额 49.17–64.32%、失业峰值 7.08–11.68%、政府债务/GDP −15.9%～+25.0%、家庭债务/GDP ≤53.7%、资源剩余 ≥67.9%）。
+- `sensitivity_m28_params_summary.json`：M2.8 新参数 6 变体（saving_target 0.005/0.02、transition 20 年、wealth_draw 0、asset_interest 0、erosion 0.04；6/6 门禁通过；elapsed 379.8s；增速 2.39–2.40%、失业峰值 8.30–9.02%、家庭债务/GDP 峰值 ≤65.8%、资源剩余 ≥88.72%）。
 
 复现命令（在仓库根目录）：
 
@@ -18,9 +20,9 @@ uv run python scripts/analyze_ussr_1922.py
 uv run python scripts/ensemble_ussr_1922.py --seeds 42-49 --years 60 --jobs 4 --out-dir runs/ussr_1922_ensemble
 uv run python scripts/ensemble_ussr_1922.py --seeds 42-73 --years 60 --jobs 4 --out-dir runs/ussr_1922_ensemble_32
 uv run python scripts/ensemble_ussr_1922.py --seeds 100-131 --years 60 --jobs 4 \
-  --target-range 0.48,0.65 --tfp-range 0.014,0.026 --migration-range 0.05,0.14 \
+  --target-range 0.50,0.65 --tfp-range 0.014,0.026 --migration-range 0.05,0.14 \
   --feedback-range 0.5,1.0 --resource-range 10000,50000 \
-  --out-dir runs/ussr_1922_ensemble_32_wide48
+  --out-dir runs/ussr_1922_ensemble_32_wide50
 uv run python scripts/sensitivity_ussr_1922.py --years 200 --jobs 4 --out-dir runs/ussr_1922_sensitivity_200y_v05
 ```
 

@@ -106,4 +106,4 @@ M2.5/M2.6 的家庭 LES 允许单季消费超过可支配收入（`household_cre
 - `s_d` 从 1922 基期负值按 8 年向 1%/季过渡（发展/收入上升 → 储蓄率上升）；消费预算加入财富年动用 4%；
 - **投资余额闭合**：Step 3 在消费/政府需求之后，以市场潜在供给 `Ypot_market = Ypot_f + p·Qm`（不含小农自给）减去消费（基本价）与政府/NX 需求作为投资上限，把 `D_inv` 按比例缩放；统一配给缺口从 ~24% 降至残差 ~2%–3%（`xi_mean≈0.97–0.98`），消除“虚假强制储蓄”；
 - I5 改为净金融资产闭合检查，I12 增加 `A≥0` 与 `A·D=0`，I7 为 `ΣS_h−erosion+S_f+S_gov=I+NX`；run 脚本记录 `household_assets*`、`G_plan_share`、`xi_mean`、`excess_demand_gap`；
-- 200 年结果、集合与敏感性详见 `docs/m28_household_assets.md`、`docs/ussr_1922_long_run.md`（归档 `artifacts/ussr_1922/v0.5_m28/`）。
+- `PackRealism.labor_share_target` schema 范围收紧为 [0.50, 0.65]（M2.8 宽范围边界探针 0.48–0.65 发现 <0.50 低反馈角失败后）；200 年结果、集合与敏感性详见 `docs/m28_household_assets.md`、`docs/ussr_1922_long_run.md`（归档 `artifacts/ussr_1922/v0.5_m28/`）。

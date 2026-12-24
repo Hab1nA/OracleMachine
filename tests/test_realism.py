@@ -272,15 +272,15 @@ def test_realism_household_interest_not_double_counted():
 
 
 def test_pack_realism_labor_share_target_schema_bounds():
-    """P3：labor_share_target 先验边界 [0.48, 0.65] 由 pydantic 强制（model_copy 不校验）。"""
+    """P3/M2.8：labor_share_target 先验边界 [0.50, 0.65] 由 pydantic 强制（model_copy 不校验）。"""
     from pydantic import ValidationError
     pk, _ = _scenario()
     rb = pk.data.realism
     base = rb.model_dump()
-    for bad in (0.479, 0.66):
+    for bad in (0.499, 0.66):
         with pytest.raises(ValidationError):
             type(rb).model_validate({**base, "labor_share_target": bad})
-    for good in (0.48, 0.65):
+    for good in (0.50, 0.65):
         assert type(rb).model_validate({**base, "labor_share_target": good}).labor_share_target == good
 
 def test_realism_household_assets_accumulate_and_close():

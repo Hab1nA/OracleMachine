@@ -74,6 +74,13 @@ def _variant_rb(rb, name: str):
         "migration_slow": rb.model_copy(update={"migration_search_rate": 0.05}),
         "resource_stress": rb.model_copy(update={"resource_stock_quarters": 10000.0}),
         "wage_unemployment_more_sensitive": rb.model_copy(update={"wage_beta_u": 0.20}),
+        # M2.8 新参数的稳健性变体（不进入默认 8 变体列表；用 --variants 显式运行）
+        "saving_target_low": rb.model_copy(update={"household_saving_rate_target": 0.005}),
+        "saving_target_high": rb.model_copy(update={"household_saving_rate_target": 0.02}),
+        "saving_transition_slow": rb.model_copy(update={"household_saving_rate_transition_years": 20.0}),
+        "wealth_draw_none": rb.model_copy(update={"household_wealth_consumption_rate_annual": 0.0}),
+        "asset_interest_none": rb.model_copy(update={"household_asset_interest_share": 0.0}),
+        "erosion_on": rb.model_copy(update={"household_asset_erosion_coef": 0.04}),
     }
     if name not in variants:
         raise KeyError(name)
@@ -109,9 +116,11 @@ def main() -> None:
     base = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml")
     names = ["baseline", "tfp_low", "tfp_high", "labor_share_high", "labor_share_low",
              "migration_slow", "resource_stress", "wage_unemployment_more_sensitive"]
+    all_variants = names + ["saving_target_low", "saving_target_high", "saving_transition_slow",
+                            "wealth_draw_none", "asset_interest_none", "erosion_on"]
     if args.variants:
         wanted = [x.strip() for x in args.variants.split(",") if x.strip()]
-        unknown = [x for x in wanted if x not in names]
+        unknown = [x for x in wanted if x not in all_variants]
         if unknown:
             raise SystemExit(f"unknown variants: {unknown}")
         names = wanted
