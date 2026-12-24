@@ -99,7 +99,9 @@ def _sample_rb(base_rb, seed: int, ranges: dict, years: int):
     }
     for k, (lo, hi) in ranges.items():
         upd[k] = float(rng.uniform(lo, hi))
-    return base_rb.model_copy(update=upd)
+    # 用 model_validate 而非 model_copy(update=...)：后者跳过 pydantic 约束（如
+    # labor_share_target 的 [0.48, 0.65]），会让 CLI --target-range 绕过 schema 下界。
+    return type(base_rb).model_validate({**base_rb.model_dump(), **upd})
 
 
 def _run_seed(job):
@@ -155,6 +157,16 @@ def main() -> None:
     ranges["migration_search_rate"] = _parse_range(args.migration_range)
     ranges["wage_share_feedback"] = _parse_range(args.feedback_range)
     ranges["resource_stock_quarters"] = _parse_range(args.resource_range)
+    # 显式校验 CLI 范围边界符合 PackRealism schema（避免 model_copy 绕过约束）
+    base_rb = load_pack(ROOT / "packs" / "ussr_1922" / "pack.yaml").data.realism
+    for k, (lo, hi) in ranges.items():
+        if lo > hi:
+            raise SystemExit(f"empty range for {k}: [{lo}, {hi}]")
+        for v in (lo, hi):
+            try:
+                type(base_rb).model_validate({**base_rb.model_dump(), k: float(v)})
+            except Exception as e:  # pydantic.ValidationError
+                raise SystemExit(f"range {k}=[{lo}, {hi}] violates PackRealism schema: {e}")
     t0 = time.time()
     jobs = [(s, args.years, ranges) for s in seeds]
     if args.jobs and args.jobs > 1:
