@@ -70,6 +70,17 @@ THETA_GROWTH_0 = 0.010                     # 自动化/技术能力年增速初�
 POP_GROWTH_0 = 0.015                       # 16+ 人口年增速初值
 RESOURCE_INTENSITY = [0.15, 1.0, 0.45, 0.25, 0.20, 0.35, 0.10, 0.05, 0.05, 0.08]
 
+# ---- M2.6 结构需求先验（C 级一般社会科学理论，非 1922 后历史拟合）
+# 政府支出构成：国家机器/公共服务/交通为主，农业占比低（旧版直接复用增加值份额，
+# 导致 50% 政府支出长期流向农业，1971 后农业占比反升、结构转型反转）。
+GOV_SHARE_1922 = np.array([0.08, 0.02, 0.06, 0.04, 0.05, 0.10, 0.05, 0.15, 0.15, 0.30])
+# Engel 规律/结构转型的边际预算份额：收入提高时食品（农业）消费占比下降、服务上升。
+BETA_AGRI = 0.18
+BETA_INDUSTRY = 0.27
+BETA_SERVICES = 0.55
+LES_SUBSISTENCE_SHARE = 0.60   # 每分位 γ 合计占基期市场消费的比例（维持 M2.5 的 60% 生存/习惯底线）
+SERVICE_IDX = [5, 6, 7, 8, 9]
+
 IND_VA_SHARE = np.array([0.50, 0.05, 0.05, 0.08, 0.02, 0.05, 0.07, 0.04, 0.06, 0.08])
 IND_EMP_SHARE = np.array([0.75, 0.015, 0.025, 0.04, 0.015, 0.03, 0.04, 0.025, 0.03, 0.03])
 OCC_EMP_SHARE = np.array([0.015, 0.015, 0.015, 0.008, 0.02, 0.022, 0.035, 0.03, 0.70, 0.06, 0.06, 0.02])
@@ -212,7 +223,8 @@ def build() -> dict:
     KA0 = V_A / ((fixed["r"]["value"] + fixed["delta_A"]["value"]) * fixed["q_A0"]["value"])
 
     # 基期需求：市场消费 = 正式产出 + 小农市场销售(农业) − 政府 − 更新投资
-    G_share = va.copy()
+    # M2.6：政府支出构成用一般先验 GOV_SHARE_1922，而非直接等于增加值份额。
+    G_share = GOV_SHARE_1922 / GOV_SHARE_1922.sum()
     g_share = fixed["g_share"]["value"]
     G0 = g_share * Y0_TOTAL_Q * G_share
     Dinv0 = fixed["delta_C"]["value"] * KC0 + fixed["delta_A"]["value"] * fixed["q_A0"]["value"] * KA0
@@ -221,9 +233,19 @@ def build() -> dict:
     C0[p_i] += Qm0
     if np.any(C0 <= 0):
         raise ValueError(f"negative market C0: {C0}")
-    beta = C0 / C0.sum()
-    # 生活必需品/自给消费下限：每分位 γ_i = 0.06×C0_i（总量约 60% 基期消费的生存/习惯底线）
-    gamma = 0.06 * C0
+    # M2.6：Engel 一致的 LES 边际预算份额（β）：农业 .18 / 工业 .27 / 服务 .55；
+    # 同时反解 γ 使基期分位消费构成精确等于 C0（每分位 γ 合计 60% C0 的生存/习惯底线）：
+    # C0_i = 10γ_i + β_i·(C0.sum − 10γ_total) ⇒ γ_i = (C0_i − (1−s)·β_i·C0.sum)/10。
+    base_c = C0 / C0.sum()
+    beta = np.zeros(ni)
+    beta[p_i] = BETA_AGRI
+    ind_idx = [i for i in range(ni) if i != p_i and i not in SERVICE_IDX]
+    beta[ind_idx] = BETA_INDUSTRY * base_c[ind_idx] / base_c[ind_idx].sum()
+    beta[SERVICE_IDX] = BETA_SERVICES * base_c[SERVICE_IDX] / base_c[SERVICE_IDX].sum()
+    beta = beta / beta.sum()
+    gamma = (C0 - beta * (1.0 - LES_SUBSISTENCE_SHARE) * C0.sum()) / 10.0
+    if np.any(gamma <= 0):
+        raise ValueError(f"non-positive LES gamma under Engel beta: {gamma}")
     omega_CPI = C0 / C0.sum()
     # 直接税税率表（C 级一般先验：累进、覆盖工薪与资本/小农现金收入；基期倍率另标定）
     tw = [0.02, 0.03, 0.04, 0.06, 0.08, 0.11, 0.15, 0.21, 0.30, 0.45]
@@ -288,9 +310,11 @@ def build() -> dict:
             "formal_wage_share_0": FORMAL_WAGE_SHARE_0,
             "labor_share_target": 0.55,
             # 内生分配目标（C 级理论先验）：城市化/刘易斯转折提高议价力 0.05；
-            # 失业率高于自然率时按 0.30 系数压低目标（产业后备军/分配冲突）。
+            # 失业率高于自然率时压低目标（产业后备军/分配冲突）。M2.6 将系数从 0.30 降到
+            # 0.10：工资-led 需求下过强的“失业→压低工资→需求下降→失业”正反馈会形成
+            # 30% 失业的停滞均衡（集合低目标种子曾触发）；0.10 保留方向且避免该病态。
             "share_target_urban_gain": 0.05,
-            "share_target_unemployment_sensitivity": 0.30,
+            "share_target_unemployment_sensitivity": 0.10,
             "min_profit_share": 0.10,
             "wage_beta_u": 0.12,
             "wage_share_feedback": 0.8,
@@ -330,11 +354,11 @@ def build() -> dict:
     pack = {
         "meta": {
             "name": "ussr_1922",
-            "version": "0.2",
+            "version": "0.3",
             "base_year": 1922,
             "schema_version": 2,
             "description": (
-                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.2，M2.5 二元经济）："
+                "1922 年苏联建国时世界环境（粗颗粒历史锚点包 v0.3，M2.5 二元经济 + M2.6 结构需求/工资目标）："
                 "人口约 1.41 亿（1920 年 1.368 亿 + 一般增长先验）、GDP 人均约 974 2011 国际元"
                 "（Maddison 2020 对 1922 起点的估计）、总就业约 6,000 万（正式部门 1,863 万 + "
                 "小农家庭 4,137 万）；农业占主导；所有结构/参数为 C 级历史占位或一般社会科学先验；"

@@ -19,7 +19,7 @@ def test_ussr_pack_validates_and_anchors():
     validate_pack(pk)
     assert pk.meta.name == "ussr_1922" and pk.meta.base_year == 1922
     assert pk.meta.schema_version == 2
-    assert pk.meta.version == "0.2"
+    assert pk.meta.version == "0.3"
     assert len(pk.industries) == 10 and len(pk.occupations) == 12
     rb = pk.data.realism
     assert rb is not None and rb.peasant_industry == "农业与林业"
@@ -39,6 +39,12 @@ def test_ussr_pack_validates_and_anchors():
     assert pk.data.demography.pop_0 == pytest.approx(8200.0)
     assert pk.data.demography.lfpr_base == pytest.approx(0.7437, abs=2e-3)
     assert pk.data.ownership is not None and abs(sum(pk.data.ownership.state) / 10 - 0.40) < 1e-9
+    # M2.6：Engel 结构需求与政府支出构成（C 级一般理论先验，非 1922 后拟合）
+    assert pk.data.demand.G_share[0] < 0.15
+    assert pk.data.consumption.beta[0] < 0.25
+    assert sum(pk.data.consumption.beta[5:]) > 0.50
+    assert sum(pk.data.consumption.beta) == pytest.approx(1.0)
+    assert all(g > 0.0 for g in pk.data.consumption.gamma)
 
 
 def test_ussr_slice_and_meso_run(tmp_path):

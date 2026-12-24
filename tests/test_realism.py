@@ -171,3 +171,20 @@ def test_run_meso_dispatches_realism_and_keeps_legacy_engines():
                    horizon={"start_year": 2025, "years": 1}, cards=[])
     res2 = run_meso(mini, sc2)
     assert res2.meta.get("engine", "meso") == "meso"
+
+
+def test_realism_wage_target_and_engel_structural_change():
+    """M2.6 回归：劳动份额目标不再被基期份额稀释；Engel 需求使农业下降、服务上升。"""
+    pk, sc = _scenario(years=12)
+    res = run_realistic(pk, sc)
+    assert res.meta["plausibility"]["all_pass"] is True
+    assert all(c.ok for _q, ch in res.checks for c in ch)
+    ls = res.series["labor_share"][:, 0]
+    assert ls[-1] > 0.54  # 旧式均衡约 0.52（目标被稀释），修后 12 年约 0.57
+    Yf = res.series["Y"][-1]
+    Yp = float(res.series["Y_peasant"][-1, 0])
+    tot = float(Yf.sum()) + Yp
+    agri = float(Yf[0] + Yp) / tot
+    services = float(Yf[5:].sum()) / tot
+    assert agri < 0.39  # 旧版 12 年约 0.41，新版约 0.35
+    assert services > 0.375  # 旧版约 0.35，新版约 0.40

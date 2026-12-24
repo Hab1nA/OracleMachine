@@ -326,7 +326,7 @@ def _initial_state_realism(pack: Pack, scenario: Scenario):
         sigma_adult=sigma_adult, sigma_pen=sigma_pen, sigma_ub=sigma_ub,
         omega_K=omega_K, omega_B=omega_B, s_d=s_d, gamma=gamma, beta=beta,
         tau_c0=tau_c0, t_w_base=t_w_base, w_bar0=w_bar0, tax_scale=tax_scale,
-        ret_eff=ret_eff, R0=R0, pop_path=pop_path, logA_path=logA_path,
+        base_labor_share=labor_share0, ret_eff=ret_eff, R0=R0, pop_path=pop_path, logA_path=logA_path,
         theta_path=theta_path, qA_path=qA_path, rA_path=rA_path,
         peasant_A_path=peasant_A_path, x_path=x_path, nu_path=nu_path,
         tfp_shock_path=tfp_shock_path, inv_shock_path=inv_shock_path,
@@ -819,7 +819,11 @@ def _quarter_eval_realism(state: RealismState, ctx: dict, t: int, controls: dict
     share_target = float(np.clip(share_target, 0.35, 0.75))
     dist_mult = float(np.clip(1.0 + float(rb.wage_share_feedback) *
                               (share_target - state.labor_share_prev), 0.60, 1.40))
-    w_target = w_trend_new * phi_u * dist_mult
+    # w_trend 以基期劳动份额 b0 锚定（w_trend0/prod0=b0）。若直接用 w_trend*dist_mult，
+    # 均衡劳动份额会被稀释为 s=(b0+b0·f·s*)/(1+b0·f)≈0.53（f=0.8,b0=0.5），远达不到
+    # share_target≈0.60。乘以 share_target/b0 后，均衡 s=s*，目标才真正是目标。
+    share_anchor = max(float(ctx.get("base_labor_share", rb.formal_wage_share_0)), 1e-6)
+    w_target = w_trend_new * phi_u * dist_mult * (share_target / share_anchor)
     # 保留工资/最低工资地板
     w_floor = max(w_min_t, 0.95 * reservation_wage)
     w_target = max(w_target, w_floor)
