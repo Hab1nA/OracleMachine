@@ -16,6 +16,7 @@
 - `ensemble200y_b_summary.json`：补充 200 年随机集合（seeds 50–57；8/8 门禁通过；elapsed 248.6s；增速 2.29–2.49%、劳动份额 48.7–63.6%、失业峰值 7.67–9.86%、政府债务绝对值 ≤21.27%、家庭债务/GDP ≤41.2%、家庭资产/GDP ≤3.54×季度、资源≥75.4%、最大回撤 −3.5%～−6.6%）；与 seeds 42–49 合并 16 条 200 年路径全部通过。
 - `ensemble200y_c_summary.json`：补充 200 年随机集合（seeds 58–73，16 路径；16/16 门禁通过；elapsed 364.5s；增速 2.25–2.49%、劳动份额 48.2–63.6%、失业峰值 7.94–11.79%、政府债务绝对值 ≤24.81%、家庭债务/GDP ≤42.5%、家庭资产/GDP ≤3.73×季度、缺口 ≤5.39%、资源≥77.0%、最大回撤 −3.4%～−25.7%）；与 seeds 42–57 合计 32 条 200 年路径全部通过。
 - `pre_profit_v05_summary.json`：当前 v0.5 关闭利润—投资渠道对照（`config_hash=c0acc91c…`；elapsed 242.1s；Y_final 38,704、失业峰值 12.15%、家庭债务/GDP 43.5%、门禁通过）。
+- `ensemble200y_wide50_summary.json`：宽范围 200 年 8 路径压力集合（schema 合法范围 target 0.50–0.65、feedback 0.5–1.0、migration 0.05–0.14、TFP 0.014–0.026、资源 10k–50k；seeds 100–107；**8/8 门禁通过**；elapsed 221.3s；增速 2.36%–2.52%、劳动份额 49.0%–68.4%、失业峰值 8.08%–11.27%、政府债务绝对值 ≤24.17%、家庭债务/GDP ≤40.1%、家庭资产/GDP ≤4.23×季度、缺口峰值 ≤9.21%（seed 102）、资源剩余 ≥68.1%、最大回撤 −3.5%～−5.9%）。
 
 复现命令（在仓库根目录）：
 
@@ -30,6 +31,11 @@ uv run python scripts/ensemble_ussr_1922.py --seeds 100-131 --years 60 --jobs 8 
   --out-dir runs/ussr_1922_ensemble_32_wide50
 uv run python scripts/ensemble_ussr_1922.py --seeds 42-49 --years 200 --jobs 8 --out-dir runs/ussr_1922_ensemble_200y
 uv run python scripts/ensemble_ussr_1922.py --seeds 50-57 --years 200 --jobs 8 --out-dir runs/ussr_1922_ensemble_200y_b
+uv run python scripts/ensemble_ussr_1922.py --seeds 58-73 --years 200 --jobs 8 --out-dir runs/ussr_1922_ensemble_200y_c
+uv run python scripts/ensemble_ussr_1922.py --seeds 100-107 --years 200 --jobs 8 \
+  --target-range 0.50,0.65 --tfp-range 0.014,0.026 --migration-range 0.05,0.14 \
+  --feedback-range 0.5,1.0 --resource-range 10000,50000 \
+  --out-dir runs/ussr_1922_ensemble_200y_wide50
 uv run python scripts/ensemble_ussr_1922.py --seeds 42-141 --years 60 --jobs 16 --out-dir runs/ussr_1922_ensemble_100
 uv run python scripts/sensitivity_ussr_1922.py --years 200 --jobs 8 --out-dir runs/ussr_1922_sensitivity_200y_v05
 uv run python scripts/sensitivity_ussr_1922.py --years 200 --jobs 6 \

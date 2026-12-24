@@ -1,0 +1,346 @@
+{
+  "note": "200-year seeded ensemble (8 paths); 1922 start + general priors only; not fitted to post-1922 history and not a statistical confidence interval",
+  "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+  ],
+  "years": 200,
+  "ranges": {
+    "labor_share_target": [
+      0.5,
+      0.65
+    ],
+    "tfp_growth_initial_annual": [
+      0.014,
+      0.026
+    ],
+    "migration_search_rate": [
+      0.05,
+      0.14
+    ],
+    "wage_share_feedback": [
+      0.5,
+      1.0
+    ],
+    "resource_stock_quarters": [
+      10000.0,
+      50000.0
+    ]
+  },
+  "elapsed_sec": 221.3,
+  "paths": [
+    {
+      "seed": 100,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 44432.2241738289,
+      "annual_growth": 0.02461310375338721,
+      "labor_share_min": 0.5430508998014596,
+      "labor_share_max": 0.6442316592467273,
+      "labor_share_mean": 0.6186663036475708,
+      "unemployment_max": 0.09795829432269042,
+      "unemployment_mean": 0.04951153595598022,
+      "max_debt_ratio_abs": 0.19772623862551614,
+      "max_deficit_abs": 0.007879657566492308,
+      "max_household_debt_ratio": 0.2747652026111321,
+      "max_household_assets_ratio": 3.6620374899443973,
+      "max_excess_demand_gap": 0.04502552522561265,
+      "min_xi_mean": 0.9289107008226158,
+      "resource_min": 0.6814566501117193,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 209,
+      "worst_quarter_growth": -0.026070280216860198,
+      "max_drawdown": -0.059255616059449734,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.5853276798768167,
+        "tfp_growth_initial_annual": 0.02397644975449731,
+        "migration_search_rate": 0.11883995507715783,
+        "wage_share_feedback": 0.9561566238544679,
+        "resource_stock_quarters": 12839.693083286656
+      }
+    },
+    {
+      "seed": 101,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 37212.692208145345,
+      "annual_growth": 0.023705109520715695,
+      "labor_share_min": 0.5005937909801181,
+      "labor_share_max": 0.5685851419330098,
+      "labor_share_mean": 0.5419563076708328,
+      "unemployment_max": 0.11042050044706057,
+      "unemployment_mean": 0.04992488346715126,
+      "max_debt_ratio_abs": 0.24171885996338538,
+      "max_deficit_abs": 0.01066160253683126,
+      "max_household_debt_ratio": 0.4009007889274059,
+      "max_household_assets_ratio": 3.182078846468318,
+      "max_excess_demand_gap": 0.03995916749544892,
+      "min_xi_mean": 0.9241342689135557,
+      "resource_min": 0.9317725380815327,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 218,
+      "worst_quarter_growth": -0.029090358447358966,
+      "max_drawdown": -0.043275103514459956,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.5093613365279096,
+        "tfp_growth_initial_annual": 0.018468948893054993,
+        "migration_search_rate": 0.12810177831912328,
+        "wage_share_feedback": 0.6060539122440884,
+        "resource_stock_quarters": 47193.336320890696
+      }
+    },
+    {
+      "seed": 102,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 49691.59116771516,
+      "annual_growth": 0.0251863852596228,
+      "labor_share_min": 0.5242925729676213,
+      "labor_share_max": 0.6097713800472812,
+      "labor_share_mean": 0.5840173118377519,
+      "unemployment_max": 0.09206272978666956,
+      "unemployment_mean": 0.04860644580169936,
+      "max_debt_ratio_abs": 0.19816393038712687,
+      "max_deficit_abs": 0.007195385041311331,
+      "max_household_debt_ratio": 0.32510449674528913,
+      "max_household_assets_ratio": 4.217940119032331,
+      "max_excess_demand_gap": 0.09208455450682096,
+      "min_xi_mean": 0.8562265791047562,
+      "resource_min": 0.8209797047288104,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 223,
+      "worst_quarter_growth": -0.028846024354017175,
+      "max_drawdown": -0.03466797264024846,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.552379187334994,
+        "tfp_growth_initial_annual": 0.023513310549464685,
+        "migration_search_rate": 0.06862821479321435,
+        "wage_share_feedback": 0.6984123326874265,
+        "resource_stock_quarters": 23609.667127654153
+      }
+    },
+    {
+      "seed": 103,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 36187.577347744074,
+      "annual_growth": 0.02356213861916623,
+      "labor_share_min": 0.5157774907558378,
+      "labor_share_max": 0.5940980161684379,
+      "labor_share_mean": 0.5672686581377635,
+      "unemployment_max": 0.1016117952979481,
+      "unemployment_mean": 0.04898020698788543,
+      "max_debt_ratio_abs": 0.2155386558012343,
+      "max_deficit_abs": 0.00997661611355084,
+      "max_household_debt_ratio": 0.3710184060294851,
+      "max_household_assets_ratio": 3.2373476491060162,
+      "max_excess_demand_gap": 0.0350544586703998,
+      "min_xi_mean": 0.9299053345745459,
+      "resource_min": 0.8896440871216411,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 232,
+      "worst_quarter_growth": -0.025652016793795696,
+      "max_drawdown": -0.04536793319693733,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.534381846730175,
+        "tfp_growth_initial_annual": 0.017953302902847506,
+        "migration_search_rate": 0.1082896061190215,
+        "wage_share_feedback": 0.6549662153413034,
+        "resource_stock_quarters": 26795.303306967628
+      }
+    },
+    {
+      "seed": 104,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 49203.92132495731,
+      "annual_growth": 0.02513583248969775,
+      "labor_share_min": 0.5301818396261724,
+      "labor_share_max": 0.6195301927800269,
+      "labor_share_mean": 0.5969772933861853,
+      "unemployment_max": 0.10185063988258614,
+      "unemployment_mean": 0.049560994239736374,
+      "max_debt_ratio_abs": 0.198040955041916,
+      "max_deficit_abs": 0.007597358608452814,
+      "max_household_debt_ratio": 0.29109791886074904,
+      "max_household_assets_ratio": 4.233196665266958,
+      "max_excess_demand_gap": 0.0636072418002338,
+      "min_xi_mean": 0.894626610088974,
+      "resource_min": 0.728826026250916,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 222,
+      "worst_quarter_growth": -0.027146806194330964,
+      "max_drawdown": -0.051372942479082084,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.5644998190705608,
+        "tfp_growth_initial_annual": 0.024735777401971352,
+        "migration_search_rate": 0.12842972919372747,
+        "wage_share_feedback": 0.7320848447812918,
+        "resource_stock_quarters": 16554.793153394297
+      }
+    },
+    {
+      "seed": 105,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 36518.61156590565,
+      "annual_growth": 0.02360874320023476,
+      "labor_share_min": 0.5289665114070479,
+      "labor_share_max": 0.6213419119041,
+      "labor_share_mean": 0.5964691917506262,
+      "unemployment_max": 0.10834304374264116,
+      "unemployment_mean": 0.049155024202245684,
+      "max_debt_ratio_abs": 0.21551040417503453,
+      "max_deficit_abs": 0.009479079911944575,
+      "max_household_debt_ratio": 0.3500788422816454,
+      "max_household_assets_ratio": 3.4388505305580095,
+      "max_excess_demand_gap": 0.04275198498646038,
+      "min_xi_mean": 0.9393285305605605,
+      "resource_min": 0.9171548741894459,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 228,
+      "worst_quarter_growth": -0.030333065716288132,
+      "max_drawdown": -0.041614620496659094,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.5634340155555674,
+        "tfp_growth_initial_annual": 0.018900195800832402,
+        "migration_search_rate": 0.1235532323127998,
+        "wage_share_feedback": 0.6675193895970755,
+        "resource_stock_quarters": 36606.973600971774
+      }
+    },
+    {
+      "seed": 106,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 40371.23138115474,
+      "annual_growth": 0.024122188172817305,
+      "labor_share_min": 0.55852628953038,
+      "labor_share_max": 0.6837926946890561,
+      "labor_share_mean": 0.6581081707888558,
+      "unemployment_max": 0.08081581253404627,
+      "unemployment_mean": 0.04835665017953852,
+      "max_debt_ratio_abs": 0.19732873741856802,
+      "max_deficit_abs": 0.006798908654118207,
+      "max_household_debt_ratio": 0.279230850682299,
+      "max_household_assets_ratio": 3.8703145823966065,
+      "max_excess_demand_gap": 0.03806550727392244,
+      "min_xi_mean": 0.9350564662436248,
+      "resource_min": 0.901076280574214,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 234,
+      "worst_quarter_growth": -0.028071464260312595,
+      "max_drawdown": -0.04185338196673616,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.6266548999502386,
+        "tfp_growth_initial_annual": 0.022467775283673382,
+        "migration_search_rate": 0.06361442507969578,
+        "wage_share_feedback": 0.7477604326337401,
+        "resource_stock_quarters": 35361.01945657782
+      }
+    },
+    {
+      "seed": 107,
+      "Y_initial": 343.3340701134397,
+      "Y_final": 36360.174198114626,
+      "annual_growth": 0.023586490309237318,
+      "labor_share_min": 0.49011501205659547,
+      "labor_share_max": 0.5682986284063518,
+      "labor_share_mean": 0.5413770318371577,
+      "unemployment_max": 0.11270194289207548,
+      "unemployment_mean": 0.04920044154174512,
+      "max_debt_ratio_abs": 0.21767195770951459,
+      "max_deficit_abs": 0.009154912424000959,
+      "max_household_debt_ratio": 0.3936025849891162,
+      "max_household_assets_ratio": 3.0776800225438605,
+      "max_excess_demand_gap": 0.04410897644107803,
+      "min_xi_mean": 0.9503656084110439,
+      "resource_min": 0.8590026649302106,
+      "peasant_min": 206.86104999999998,
+      "negative_growth_quarters": 231,
+      "worst_quarter_growth": -0.030465530472237212,
+      "max_drawdown": -0.04952072199397051,
+      "gates_all_pass": true,
+      "gates_failed": [],
+      "sampled_params": {
+        "labor_share_target": 0.5083474975765125,
+        "tfp_growth_initial_annual": 0.018045350270910535,
+        "migration_search_rate": 0.12379760433387726,
+        "wage_share_feedback": 0.6384835217819489,
+        "resource_stock_quarters": 21898.50551019059
+      }
+    }
+  ],
+  "distribution": {
+    "annual_growth": {
+      "min": 0.02356213861916623,
+      "p10": 0.02357918480221599,
+      "median": 0.0239136488467665,
+      "p90": 0.025150998320675265,
+      "max": 0.0251863852596228
+    },
+    "labor_share_min": {
+      "min": 0.49011501205659547,
+      "p10": 0.49745015730306136,
+      "median": 0.5266295421873346,
+      "p90": 0.5476935167201357,
+      "max": 0.55852628953038
+    },
+    "labor_share_max": {
+      "min": 0.5682986284063518,
+      "p10": 0.5684991878750124,
+      "median": 0.614650786413654,
+      "p90": 0.656099969879426,
+      "max": 0.6837926946890561
+    },
+    "unemployment_max": {
+      "min": 0.08081581253404627,
+      "p10": 0.08868865461088257,
+      "median": 0.10173121759026713,
+      "p90": 0.11110493318056505,
+      "max": 0.11270194289207548
+    },
+    "max_debt_ratio_abs": {
+      "min": 0.19732873741856802,
+      "p10": 0.1976069882634317,
+      "median": 0.2068371672810807,
+      "p90": 0.2248860283856758,
+      "max": 0.24171885996338538
+    },
+    "max_drawdown": {
+      "min": -0.059255616059449734,
+      "p10": -0.05373774455319238,
+      "median": -0.04432151835569864,
+      "p90": -0.0395306261397359,
+      "max": -0.03466797264024846
+    },
+    "negative_growth_quarters": {
+      "min": 209.0,
+      "p10": 215.3,
+      "median": 225.5,
+      "p90": 232.6,
+      "max": 234.0
+    },
+    "resource_min": {
+      "min": 0.6814566501117193,
+      "p10": 0.714615213409157,
+      "median": 0.8743233760259259,
+      "p90": 0.921540173357072,
+      "max": 0.9317725380815327
+    }
+  },
+  "gates_pass_rate": 1.0
+}
