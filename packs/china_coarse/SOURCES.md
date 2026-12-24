@@ -1,4 +1,4 @@
-# 中国粗颗粒参数包（china_coarse v0.1）来源与推导
+# 中国粗颗粒参数包（china_coarse v0.2）来源与推导
 
 - 生成脚本：`scripts/build_china_pack.py`（改锚点后重跑即可复现 `pack.yaml`）
 - 基准年：2024（就业结构锚 = 2020 七普长表；工资 = 2024；增加值 = 2023 结构 × 2024 GDP）
