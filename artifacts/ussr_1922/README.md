@@ -28,12 +28,14 @@ uv run python scripts/ensemble_ussr_1922.py --seeds 100-131 --years 60 --jobs 8 
   --feedback-range 0.5,1.0 --resource-range 10000,50000 \
   --out-dir runs/ussr_1922_ensemble_32_wide50
 uv run python scripts/ensemble_ussr_1922.py --seeds 42-49 --years 200 --jobs 8 --out-dir runs/ussr_1922_ensemble_200y
+uv run python scripts/ensemble_ussr_1922.py --seeds 50-57 --years 200 --jobs 8 --out-dir runs/ussr_1922_ensemble_200y_b
 uv run python scripts/ensemble_ussr_1922.py --seeds 42-141 --years 60 --jobs 16 --out-dir runs/ussr_1922_ensemble_100
 uv run python scripts/sensitivity_ussr_1922.py --years 200 --jobs 8 --out-dir runs/ussr_1922_sensitivity_200y_v05
 uv run python scripts/sensitivity_ussr_1922.py --years 200 --jobs 6 \
   --variants saving_target_low,saving_target_high,saving_transition_slow,wealth_draw_none,asset_interest_none,erosion_on \
   --out-dir runs/ussr_1922_sensitivity_m28_extra
 uv run python scripts/smoke_ussr_policy_cards.py --years 40 --jobs 4
+uv run python scripts/run_ussr_pre_profit.py --out runs/ussr_1922_pre_profit_v05/summary.json
 ```
 
 ## v0.4_m27（M2.7 家庭债务存量 + 利润—投资渠道，pack v0.4；历史归档）
