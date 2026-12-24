@@ -50,3 +50,4 @@ params:
   ai_share_0: {class: fixed, value: 0.03, low: 0.03, high: 0.03, dist: fixed, frequency: n/a, source: "基期 AI 成本份额（示意 3%）", source_grade: C}
   g_share: {class: fixed, value: 0.10, low: 0.10, high: 0.10, dist: fixed, frequency: n/a, source: "政府购买占潜在产出份额（示意）", source_grade: C}
   theta_growth_annual: {class: fixed, value: 0.10, low: 0.10, high: 0.10, dist: fixed, frequency: year, source: "θ 年增率（切片默认路径；示意）", source_grade: C}
+  h_base: {class: fixed, value: 40.0, low: 40.0, high: 40.0, dist: fixed, frequency: n/a, source: "每周工时（切片示意 40h/周，价值/测量选择；非官方）", source_grade: C, value_choice: true}

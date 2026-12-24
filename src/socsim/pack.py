@@ -90,6 +90,9 @@ def validate_pack(pack: Pack) -> None:
         errs.append(f"delta_A must be >= 0, got {delta_A}")
     if delta_C is not None and delta_C < 0.0:
         errs.append(f"delta_C must be >= 0, got {delta_C}")
+    h_base = _val("h_base")
+    if h_base is not None and h_base <= 0.0:
+        errs.append(f"h_base must be > 0, got {h_base}")
     if errs:
         raise ValueError("pack validation failed: " + "; ".join(errs))
 
@@ -123,6 +126,11 @@ def validate_scenario(scenario: Scenario, pack: Pack) -> list[str]:
             sy = getattr(c, "start_year", None)
             if sy is not None and not (start <= sy < end):
                 errs.append(f"{where}.cards[{k}] start_year={sy} 超出 horizon [{start}, {end})")
+            impl = getattr(c, "implementation", None)
+            if sy is not None and impl is not None and start <= sy < end:
+                effective_q = (sy - start) * 4 + int(impl.lag_quarters)
+                if effective_q >= scenario.horizon.years * 4:
+                    warns.append(f"{where}.cards[{k}] 含 lag_quarters={impl.lag_quarters} 后超出 horizon，不会生效")
             ind = getattr(c, "industry", None)
             if ind is not None and ind not in pack.industries:
                 errs.append(f"{where}.cards[{k}] industry={ind!r} 不在 pack.industries")

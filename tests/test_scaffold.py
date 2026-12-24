@@ -12,5 +12,5 @@ def test_cli_help_lists_commands(capsys):
     except SystemExit as e:
         assert e.code == 0
     out = capsys.readouterr().out
-    for cmd in ("validate", "run", "sensitivity"):
+    for cmd in ("validate", "run", "replay", "proposal", "sensitivity"):
         assert cmd in out

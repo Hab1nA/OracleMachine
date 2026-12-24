@@ -1,0 +1,184 @@
+name: "china_coarse 2024 base anchors (calibration) + unemployment holdout"
+pack: china_coarse
+observations:
+  - indicator: gdp_annual
+    period: "2024"
+    value: 1349083.5
+    unit: "亿元/年"
+    source: "《中国统计年鉴 2025》表 3-1（2024 年 GDP）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "基期锚点复现，非外部验证；模型 Y0 直接按此缩放"
+  - indicator: labor_share
+    period: "2024"
+    value: 0.52
+    unit: "share (0-1)"
+    source: "资金流量表（非金融交易）2018–2023 劳动者报酬份额 ~52%（基期包锚）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "基期锚点复现，非外部验证；模型工资整体缩放到该份额"
+  - indicator: gov_share
+    period: "2024"
+    value: 0.1663173264
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-10/3-11：政府消费 224,397 亿元 / 支出法 GDP 1,349,210 亿元"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "基期锚点复现（pack 中 g_share 四舍五入至 0.1663）"
+  - indicator: nx_share
+    period: "2024"
+    value: 0.02837883
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-10/3-11：净出口 38,289 亿元 / 支出法 GDP 1,349,210 亿元"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "基期锚点复现；模型净出口按 38,289 亿元/年反解行业份额（分母用生产法 GDP，差 ~1e-4）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "农林牧渔业"
+    value: 0.07260222
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "制造业（含采矿、电力热力燃气水）"
+    value: 0.30301441
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "建筑业"
+    value: 0.06694158
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "批发和零售业"
+    value: 0.10106818
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "住宿和餐饮业"
+    value: 0.01783567
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "交通运输、仓储和邮政业"
+    value: 0.04360622
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "信息传输、软件和信息技术服务业"
+    value: 0.04442529
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "金融、房地产、租赁和商务服务业"
+    value: 0.17951971
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "教育、卫生、科研与技术服务"
+    value: 0.08920630
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: industry_value_share
+    period: "2024"
+    industry: "文化体育娱乐、居民服务、公共管理与社会组织"
+    value: 0.08178043
+    unit: "share (0-1)"
+    source: "《中国统计年鉴 2025》表 3-6（2023 年分行业增加值，19 门类归并为 10 组）"
+    source_grade: A
+    split: calibration
+    model_support: active
+    note: "2023 分行业增加值份额作为 2024 基期结构（基期包缩放）"
+  - indicator: unemployment_rate
+    period: "2020"
+    value: 5.6
+    unit: "%"
+    source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
+    source_grade: A
+    split: holdout
+    model_support: pending
+    note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
+  - indicator: unemployment_rate
+    period: "2021"
+    value: 5.1
+    unit: "%"
+    source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
+    source_grade: A
+    split: holdout
+    model_support: pending
+    note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
+  - indicator: unemployment_rate
+    period: "2022"
+    value: 5.6
+    unit: "%"
+    source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
+    source_grade: A
+    split: holdout
+    model_support: pending
+    note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
+  - indicator: unemployment_rate
+    period: "2023"
+    value: 5.2
+    unit: "%"
+    source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
+    source_grade: A
+    split: holdout
+    model_support: pending
+    note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"
+  - indicator: unemployment_rate
+    period: "2024"
+    value: 5.1
+    unit: "%"
+    source: "《中国统计年鉴 2025》表 4-1 城镇调查失业率（1–12 月均值）"
+    source_grade: A
+    split: holdout
+    model_support: pending
+    note: "M1 无劳动市场，待 M2 接入；现在只登记不比较"

@@ -198,6 +198,9 @@ FIXED_PARAMS = {
     "theta_growth_annual": dict(value=0.05, frequency="year",
                                 source="切片默认技术路径示例：θ 年增 5%（C 级情景先验，非预测；M2 后由 tech.ai_progress 卡覆盖）",
                                 source_grade="C"),
+    "h_base": dict(value=44.0, frequency="n/a",
+                   source="每周工时 44 小时（C 级先验/测量选择，非官方统计；用于劳动时间账口径）",
+                   source_grade="C", value_choice=True),
 }
 
 
@@ -287,6 +290,7 @@ def build() -> dict:
                 "工资锚=2024 城镇非私营分行业平均工资结构（整体缩放使劳动报酬份额=52%）；"
                 "粗颗粒近似锚点，非官方校准；详见 packs/china_coarse/SOURCES.md"
             ),
+            "theory_commitment": "marxian_v1",
         },
         "industries": INDUSTRIES,
         "occupations": OCCUPATIONS,

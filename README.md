@@ -4,14 +4,15 @@
 
 > **定位**：`socsim` 是**条件情景算术**，不是预测机器，也不输出“发现”式结论。它只回答：“**在显式假设 A 下**，政策/技术 P 的条件推演长什么样、对哪些假设敏感、哪些机制在起作用。” 账平 ≠ 模型正确；未做外部验证；不可外推。
 
-## 当前状态：M0 + M1 已完成
+## 当前状态：M0 + M1 + M1.5（证据与语义层）已完成
 
 | 里程碑 | 内容 | 状态 |
 |---|---|---|
 | **M0** 脚手架 + 数据可行性 | 项目骨架 / CLI 骨架；参数 schema（四类 registry、`free` 恰好 19 个、15 类卡片模型）；场景校验（错误一次列全、退出码 2）；mini_slice 参数包 + 3 个示例场景；数据可行性工具（IPF 合成、五等分→十等分参数化拟合、暴露度覆盖率、验收阈值）；数据清单模板 | ✅ |
 | **M1** 垂直切片（3 行业 × 6 职业组） | 归一化嵌套 CES 生产函数（σ_L / ρ / σ / κ）、`ad`（AI 要素份额，E 束成本份额）、滞后 `ad` 的 TFP 互补项；**基期闭式校准**（权重 = 基期成本份额）+ 基期 KKT 校验（<1e-5）；切片配给与规则 R（无投资）；切片需求（`C` 残差导出、`NX`/`G` 份额、`policy.gov_spending` 卡）；会计恒等式 **I3 / I4 / I10 / I12** 每季断言（相对残差 <1e-8，超限即抛 `InvariantViolation`）；切片 runner（确定性、`config_hash` 覆盖完整 pack+scenario）；`socsim run` 产出 parquet / `resolved_config.json` / `report.html`；消融钩子——通道 1「替代」（`ω→0` + 冻结 TFP 互补项），`T / A_k / I = T − A_k`；最小自包含 HTML 报告（内嵌 JSON、数据绑定、离线、转义防注入）；60 季性能实测约 11 ms；M1 门禁记录见 [`docs/m1_gate.md`](docs/m1_gate.md) | ✅ |
+| **M1.5** 证据与语义层 | 历史观测契约 `ObservationSet` + `socsim replay`（基期锚点回放、calibration/holdout 分离、pending 指标不比较）；政策卡 `implementation: {realization_rate, lag_quarters}`（执行约束，η^impl 不等于配给 ξ）；`theory_commitment` + `h_base` 劳动时间账 + `value_choice` 报告节；消融新增「互补-生产率」通道；`socsim proposal validate` 模型提案校验入口 + `resolved_config.json` 运行清单。**仍为 M1 切片**：动态历史事件回放待 M2 | ✅ |
 
-**测试**：`uv run pytest -q` → **90 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；切片数值为示意（非官方）。
+**测试**：`uv run pytest -q` → **117 passed**。M1 切片固定相对价格 `p≡1` 与固定工资/就业/资本；切片数值为示意（非官方）；`h_base=44h/周` 为 C 级测量选择先验（非官方统计）。
 
 ## 快速开始
 
@@ -27,17 +28,24 @@ uv run socsim validate scenarios/examples/01_slice_gov_spending.yaml
 uv run socsim run scenarios/examples/01_slice_gov_spending.yaml -o runs/slice_demo
 #   → runs/slice_demo/{resolved_config.json, results_meso.parquet, report.html}
 
+# 历史回放：运行场景并与观测比对（基期锚点复现，非外部验证）
+uv run socsim replay scenarios/examples/06_china_replay_2024.yaml packs/china_coarse/history/2024_base.yaml -o runs/replay_demo
+#   → runs/replay_demo/{replay.json, resolved_config.json, results_meso.parquet, report.html}
+
 # 测试（-s 可看到 [perf] 行）
 uv run pytest -v -s
 ```
 
-示例场景：`scenarios/examples/00_slice_baseline.yaml`、`01_slice_gov_spending.yaml`（+5pp 政府购买）、`02_slice_gov_spending_negative.yaml`（-5pp）、`03_china_baseline.yaml`（中国粗颗粒包基准）、`04_china_gov_spending.yaml`（中国 +5pp 政府购买）。
+示例场景：`scenarios/examples/00_slice_baseline.yaml`、`01_slice_gov_spending.yaml`（+5pp 政府购买）、`02_slice_gov_spending_negative.yaml`（-5pp）、`03_china_baseline.yaml`（中国粗颗粒包基准）、`04_china_gov_spending.yaml`（中国 +5pp 政府购买）、`05_china_gov_spending_impl.yaml`（+5pp，50% 执行率 + 2 季滞后）、`06_china_replay_2024.yaml`（2024 回放基线）。
 
 ```bash
 # 中国粗颗粒包（10 行业 × 12 职业组）
 uv run socsim validate scenarios/examples/03_china_baseline.yaml
 uv run socsim run scenarios/examples/04_china_gov_spending.yaml -o runs/china_gov
 #   → 2024 基准：ΣY0 = 33.7 万亿元/季（≈134.9 万亿元/年）；+5pp 政府购买首季约 1.69 万亿元/季需求落空（配给）
+
+# 执行约束演示（实现率 0.5 + 2 季滞后）
+uv run socsim run scenarios/examples/05_china_gov_spending_impl.yaml -o runs/china_gov_impl
 ```
 
 ## 中国粗颗粒参数包（`packs/china_coarse/`）
@@ -74,10 +82,10 @@ packs/
   mini_slice/pack.yaml              # M1 切片参数包（3 行业 × 6 职业组，示意数值）
   china_coarse/pack.yaml            # 中国粗颗粒参数包 v0.1（10 行业 × 12 职业组，锚点见 SOURCES.md）
   china_coarse/SOURCES.md           # 来源 / 推导 / 限制
+  china_coarse/history/2024_base.yaml # 2024 基期锚点观测（calibration）+ 失业率 holdout（pending）
   china_coarse/fixtures/*.yaml      # M0 数据可行性工具 fixtures（示意数据，非官方）
-scenarios/examples/*.yaml           # 示例场景（切片 3 个 + 中国包 2 个）
+scenarios/examples/*.yaml           # 示例场景（切片 3 个 + 中国包 4 个）
 scripts/build_china_pack.py         # 中国粗颗粒包建包脚本（IPF / 工资 / 暴露度 / 资本 / 参数）
-src/socsim/
 src/socsim/
   schema.py                         # 四类参数 registry / 15 类卡片 / Scenario / Horizon
   pack.py                           # 加载 / 校验 / 频率换算 / 覆盖规则
@@ -86,11 +94,13 @@ src/socsim/
   mechanisms/demand.py              # 切片需求（C 残差 / NX / G / gov_spending 卡）
   accounting.py                     # I3 / I4 / I10 / I12 断言（相对残差 1e-8）
   runner.py                         # 切片 runner（确定性 / config_hash / 序列记录）
-  ablation.py                       # 消融钩子（通道 1：替代）
+  ablation.py                       # 消融钩子（替代 / 互补-生产率）
+  replay.py                         # 历史观测契约 / 回放比对 / 指标 extractor
+  proposal.py                       # 模型提案 schema / 受校验入口（不执行）
   datafeas.py                       # IPF / 十等分拟合 / 暴露度覆盖率 / 验收阈值
   report/                           # build.py + template.html.j2（自包含离线 HTML）
-  cli.py                            # socsim validate / run
-tests/                              # 90 个测试（pytest）
+  cli.py                            # socsim validate / run / replay / proposal
+tests/                              # 117 个测试（pytest）
 docs/
   superpowers/specs/2026-12-21-social-simulator-design.md   # 设计文档 v0.4.2
   superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md   # M0+M1 实施计划（14 任务）
@@ -105,14 +115,18 @@ docs/
 - **M0+M1 实施计划**：[`docs/superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md`](docs/superpowers/plans/2026-12-21-socsim-m0-m1-foundation.md)
 - **M1 门禁记录**：[`docs/m1_gate.md`](docs/m1_gate.md)
 
-## 已知边界与限制（M1 切片阶段）
+## 已知边界与限制（M1 / M1.5 阶段）
 
 - 切片固定 `p≡1`、固定工资/就业/资本；成本最小化、工资、劳动市场、财政、分位账本、微观采样人口层、不确定性（LHS/PRCC）、完整 10×12 网格等均属后续里程碑（M2–M5）。
-- 仅 `policy.gov_spending` 卡可运行；其余卡片与 `counterfactuals` 会在 `validate` 阶段报“未实现”。
-- 切片数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录了官方来源与待取数状态。
+- 仅 `policy.gov_spending` 卡可运行；其余卡片与 `counterfactuals` 会在 `validate` 阶段报“未实现”。`implementation` 字段目前只被 `policy.gov_spending` 消费（η^impl，区别于供给配给实现率 ξ）。
+- 历史回放 v0 只覆盖基期锚点复现（`calibration`）；`holdout` 失业率标 `model_support: pending`、不参与比较；动态历史事件回放需要 M2 的价格/工资/就业/财政机制与年度快照包。
+- 理论承诺 v0.1 只输出 `theory_commitment`、`value_choice` 标签、`h_base` 劳动时间账和劳动/资本收入份额；`capital_share = GOS/Y` **不是剥削率**；劳动价值/转形、剩余价值率、阶级/所有权拆分待 IO 价格与所有权数据（theory v0.2）。
+- `socsim proposal validate` 只校验提案 schema 与目标 registry，不执行、不合并；LLM 生成入口不在核心运行回路。
+- 切片数值与 fixtures 均为**示意**（非官方数据）；`docs/data_inventory.md` 记录了官方来源与待取数状态；`h_base=44h/周` 为 C 级测量选择先验。
 
 ## 路线图（M2–M7，同一份设计文档）
 
+- **M1.5（已完成）**：历史观测契约与 `socsim replay`（基期锚点 + holdout/pending 分离）；`implementation`（realization_rate / lag_quarters）执行约束；`theory_commitment` / `h_base` 劳动时间账 / `value_choice` 报告节；互补-生产率消融通道；`socsim proposal validate` 与运行清单。动态历史事件回放随 M2 接入。
 - **M2 中观内核（全网格 10×12）**：技术块、生产/配给/规则 R/联合成本最小化（多初值 + 相对 KKT<1e-8）/价格/投资、工资、劳动市场、确定性分位账本与 LES、财政（含整季融资固定点）、分配；全套 I1–I14 与稳定性。
 - **M3 微观配额采样层**：先 1 后余数配额、层内 raking 权重、整数事件、空层补充与重定龄、末位保护、固定 N、抽样噪声、I9 门禁。
 - **M4 参数包与校准**：`china_coarse` 填数、`g^w` 与中心值标定（中性 `Def/Y=0`）、留出对照、反演一致性/唯一性、体检。

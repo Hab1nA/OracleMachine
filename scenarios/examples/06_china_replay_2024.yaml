@@ -1,0 +1,5 @@
+name: "china_coarse 2024 replay baseline"
+pack: china_coarse
+seed: 42
+horizon: { start_year: 2024, years: 1 }
+cards: []

@@ -15,9 +15,66 @@
 <h1>socsim · M1 垂直切片报告</h1>
 <p class="muted">场景：{{ meta.scenario_name }} ｜ 参数包：{{ meta.pack_name }} ｜ config_hash：{{ meta.config_hash[:16] }}… ｜ 季数：{{ meta.n_quarters }}</p>
 <div class="card">
-  <strong>有效性/局限（摘要）</strong>：本报告为条件情景算术的 M1 切片（3 行业 × 6 职业组；固定相对价格与固定工资；无成本最小化/劳动市场/财政/微观层）。
-  账平 ≠ 模型正确；未做外部验证；不可外推。消融通道：仅「替代」。
+  <strong>有效性/局限（摘要）</strong>：本报告为条件情景算术的 M1 切片（固定相对价格与固定工资；无成本最小化/劳动市场/财政/微观层）。
+  账平 ≠ 模型正确；未做外部验证；不可外推。消融通道：仅「替代」/「互补-生产率」。
 </div>
+{% if theory %}
+<h2>理论承诺与价值选择</h2>
+<div class="card">
+  <p>theory_commitment：<strong>{{ theory.commitment or "未声明" }}</strong></p>
+  <table id="theory-accounts">
+    <tr><th>账户口径</th><th>期末值</th></tr>
+    <tr><td>劳动收入份额 W/Y</td><td>{{ '%.6g'|format(theory.accounts.labor_share_end) }}</td></tr>
+    <tr><td>资本收入份额 GOS/Y（非剥削率）</td><td>{{ '%.6g'|format(theory.accounts.capital_share_end) }}</td></tr>
+    <tr><td>劳动时间账 H（万小时/季）</td><td>{% if theory.accounts.labor_hours_end_wan is not none %}{{ '%.6g'|format(theory.accounts.labor_hours_end_wan) }}{% else %}—{% endif %}</td></tr>
+  </table>
+  {% if theory.value_choice_params %}
+  <table id="value-choices">
+    <tr><th>value_choice 参数</th><th>值</th><th>来源等级</th></tr>
+    {% for p in theory.value_choice_params %}<tr><td>{{ p.name }}</td><td>{{ '%.6g'|format(p.value) }}</td><td>{{ p.source_grade }}</td></tr>{% endfor %}
+  </table>
+  {% else %}<p class="muted">无 value_choice 参数。</p>{% endif %}
+  <p class="muted">{{ theory.definitions }}</p>
+  <p class="muted">{{ theory.scope_note }}</p>
+</div>
+{% endif %}
+{% if replay %}
+<h2>历史回放对照（非验证）</h2>
+<div class="card">
+  <p>观测集：{{ replay.observation_set_name }} ｜ observations_hash：{{ replay.observations_hash[:16] }}…</p>
+  <p class="muted">calibration 为基期锚点复现，不是外部验证；holdout 只登记不参与校准；pending 指标当前模型不支持。</p>
+  <table id="replay-summary">
+    <tr><th>split</th><th>总数</th><th>已比较</th><th>pending</th><th>缺期间</th><th>平均相对误差</th><th>最大相对误差</th><th>符号一致率</th></tr>
+    {% for split, s in replay.summary.items() %}
+    <tr>
+      <td>{{ split }}</td><td>{{ s.n_total }}</td><td>{{ s.n_compared }}</td><td>{{ s.n_pending }}</td><td>{{ s.n_missing_period }}</td>
+      <td>{% if s.mean_rel_error is not none %}{{ '%.4g'|format(s.mean_rel_error) }}{% else %}—{% endif %}</td>
+      <td>{% if s.max_rel_error is not none %}{{ '%.4g'|format(s.max_rel_error) }}{% else %}—{% endif %}</td>
+      <td>{% if s.sign_match_rate is not none %}{{ '%.4g'|format(s.sign_match_rate) }}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<table id="replay-rows">
+  <tr><th>indicator</th><th>period</th><th>industry</th><th>split</th><th>status</th><th>观测</th><th>模型</th><th>绝对误差</th><th>相对误差</th><th>来源等级</th></tr>
+  {% for r in replay.rows %}
+  <tr>
+    <td>{{ r.indicator }}</td><td>{{ r.period }}</td><td>{{ r.industry or "—" }}</td><td>{{ r.split }}</td><td>{{ r.status }}</td>
+    <td>{{ '%.6g'|format(r.value_obs) }}</td>
+    <td>{% if r.value_model is not none %}{{ '%.6g'|format(r.value_model) }}{% else %}—{% endif %}</td>
+    <td>{% if r.abs_error is not none %}{{ '%.4g'|format(r.abs_error) }}{% else %}—{% endif %}</td>
+    <td>{% if r.rel_error is not none %}{{ '%.4g'|format(r.rel_error) }}{% else %}—{% endif %}</td>
+    <td>{{ r.source_grade }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% if replay.rank_corr %}
+<table id="replay-rank">
+  <tr><th>indicator</th><th>period</th><th>split</th><th>n</th><th>rank_corr</th></tr>
+  {% for c in replay.rank_corr %}<tr><td>{{ c.indicator }}</td><td>{{ c.period }}</td><td>{{ c.split }}</td><td>{{ c.n }}</td><td>{% if c.rank_corr is not none %}{{ '%.4f'|format(c.rank_corr) }}{% else %}—{% endif %}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% endif %}
 <h2>摘要（headline）</h2>
 <table id="headline">
   <tr><th>指标</th><th>值</th></tr>

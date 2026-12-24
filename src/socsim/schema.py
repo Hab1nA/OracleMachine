@@ -24,6 +24,7 @@ FREE_PARAMS: tuple[str, ...] = (
 )
 FIXED_SLICE: tuple[str, ...] = (
     "delta_C", "delta_A", "r", "theta0", "q_A0", "ai_share_0", "g_share", "theta_growth_annual",
+    "h_base",
 )
 IMPLEMENTED_CARDS: frozenset[str] = frozenset({"policy.gov_spending"})
 
@@ -59,6 +60,7 @@ class PackMeta(BaseModel):
     version: str
     base_year: int = 2025
     description: str = ""
+    theory_commitment: str | None = None
 
 
 class PackDemand(BaseModel):
@@ -119,10 +121,17 @@ class Pack(BaseModel):
 
 # ---- 卡片（v1 全集 15 类；切片仅实现 policy.gov_spending） ----
 
+class ImplementationSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    realization_rate: float = Field(default=1.0, ge=0.0, le=1.0)
+    lag_quarters: int = Field(default=0, ge=0, le=8)
+
+
 class _Card(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     start_year: int
     note: str = ""
+    implementation: ImplementationSpec | None = None
 
 
 class AiProgressCard(_Card):
