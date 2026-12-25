@@ -23,6 +23,8 @@
 - `ensemble200y_wide50_combined104_summary.json`：由三个 wide50 200 年摘要合并派生的 104 路径摘要（104/104 门禁通过；增速 2.09%–2.54%、劳动份额 48.0%–70.7%、失业峰值 7.15%–14.72%、政府债务绝对值 ≤30.31%、家庭债务/GDP ≤45.33%、家庭资产/GDP ≤4.91×季度、缺口峰值 ≤10.05%、资源剩余 ≥55.7%、最大回撤 −3.4%～−29.9%）。
 - `corner_probe_200y_summary.json`：4 个极值角点 200 年探针（`low_all`/`high_all`/`low_demand_high_tfp`/`high_share_low_tfp`，seed=42；4/4 门禁通过；elapsed 285.9s；Y_final 20,990–47,030、增速 2.08%–2.49%、劳动份额 49.15%–69.95%、失业峰值 6.62%–11.35%、家庭债务/GDP ≤43.9%、家庭资产/GDP ≤4.06×季度、缺口 ≤4.79%、资源剩余 ≥47.5%；`low_demand_high_tfp` 压力最大：政府债务绝对值 45.03%、最大回撤 −33.2%、资源降至 47.6%）。
 
+复现说明：脚本在 import numpy 前默认设置 `OPENBLAS_NUM_THREADS=OMP_NUM_THREADS=MKL_NUM_THREADS=NUMEXPR_NUM_THREADS=1`，固定单线程 BLAS 归约顺序；默认复跑 200 年主轨迹（139–144s）与 `summary.json`/`trajectory.csv` 逐位一致。若外部强制多线程 BLAS，末位浮点差异会累积（观测一次 Y_final≈38,463 vs 归档 38,403，门禁仍 8/8）；`config_hash` 不含线程数，跨 BLAS/线程数不保证位级一致。
+
 复现命令（在仓库根目录）：
 
 ```bash

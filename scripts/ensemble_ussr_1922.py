@@ -14,7 +14,13 @@ from __future__ import annotations
 from pathlib import Path
 import argparse
 import json
+import os
 import time
+
+# 固定单线程 BLAS/OpenMP 归约顺序，保证跨环境与归档逐位一致（config_hash 不含线程数）
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_k, "1")
+
 import numpy as np
 
 from socsim.pack import load_pack, validate_pack, validate_scenario
